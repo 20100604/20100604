@@ -7,7 +7,7 @@ window.BUD = window.BUD || {};
 
   B.TITLE = '芽斗士';
   B.SUBTITLE = '萤野狂潮';
-  B.VERSION = '2.7.0';
+  B.VERSION = '3.1.0';
 
   // 2.4 画质档位：只影响渲染精度、环境粒子与光影层，不影响战斗数值。
   B.GRAPHICS = {
@@ -16,6 +16,13 @@ window.BUD = window.BUD || {};
     ultra: { label: '极致', super: 1.5, min: 1.5, max: 2, particles: 1.15, atmosphere: true, desc: '2× 内部分辨率 · 最密氛围层与光束' }
   };
   B.GRAPHICS_ORDER = ['standard', 'high', 'ultra'];
+  // v3.0 手机横屏档位：DPR 在不超采样到桌面之上的前提下按设备档位封顶。
+  B.MOBILE_QUALITY = {
+    low: { label: '流畅', quality: 'standard', dprMin: 0.5, dprMax: 0.66 },
+    balanced: { label: '均衡', quality: 'standard', dprMin: 0.6, dprMax: 0.78 },
+    high: { label: '清晰', quality: 'high', dprMin: 0.72, dprMax: 0.95 }
+  };
+  B.MOBILE_QUALITY_ORDER = ['low', 'balanced', 'high'];
 
   /* ---------------- 品质与基础属性 ---------------- */
   B.TIERS = [

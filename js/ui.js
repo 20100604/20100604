@@ -282,7 +282,7 @@
         'shop-inv-count', 'shop-inventory', 'btn-heal', 'heal-label', 'heal-price', 'btn-reroll', 'reroll-price',
         'btn-next-wave', 'next-wave-label', 'btn-shop-build', 'shop-level', 'shop-stats', 'shop-resonance', 'shop-items-count', 'shop-items',
         'screen-levelup', 'levelup-level', 'levelup-pending', 'levelup-subtitle', 'levelup-cards',
-        'screen-pause', 'btn-resume', 'btn-pause-build', 'btn-pause-guide', 'btn-pause-sound', 'btn-pause-quality', 'btn-abandon',
+        'screen-pause', 'btn-resume', 'btn-pause-build', 'btn-pause-guide', 'btn-pause-sound', 'btn-pause-quality', 'btn-pause-fullscreen', 'btn-abandon',
         'screen-end', 'end-shell', 'end-mark', 'end-kicker', 'end-title', 'end-sub', 'end-character', 'end-stats',
         'btn-retry', 'btn-again', 'btn-change', 'btn-home', 'guide-modal', 'guide-sections', 'guide-controls',
         'codex-modal', 'codex-body', 'codex-sub', 'build-modal', 'build-body', 'build-sub', 'build-meta',
@@ -466,6 +466,45 @@
         this.ui.btnPauseQuality.textContent = `画质：${def.label}`;
         this.ui.btnPauseQuality.title = `${def.desc}；不影响战斗数值`;
       }
+    }
+
+    isFullscreen() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+
+    updateFullscreenUI() {
+      if (this.ui.btnPauseFullscreen) this.ui.btnPauseFullscreen.textContent = this.isFullscreen() ? '退出全屏' : '全屏显示';
+    }
+
+    tryLockLandscape() {
+      try {
+        if (!this.isFullscreen()) return;
+        if (screen.orientation && screen.orientation.lock) {
+          const p = screen.orientation.lock('landscape');
+          if (p && p.catch) p.catch(() => {});
+        }
+      } catch (err) { /* 横屏锁定仅作为增强；未授权时保持当前方向 */ }
+    }
+
+    toggleFullscreen() {
+      const doc = document;
+      if (this.isFullscreen()) {
+        const exit = doc.exitFullscreen || doc.webkitExitFullscreen;
+        if (exit) { try { const r = exit.call(doc); if (r && r.catch) r.catch(() => {}); } catch (err) { /* ignore */ } }
+        this.updateFullscreenUI();
+        return;
+      }
+      const el = doc.documentElement;
+      const request = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (!request) {
+        this.showToast('当前浏览器不支持网页全屏。iPhone 可将游戏添加到主屏幕，启动后即为全屏。', 'info');
+        return;
+      }
+      try {
+        const p = request.call(el);
+        if (p && p.catch) p.catch(() => this.showToast('未能进入全屏，请从浏览器菜单选择「全屏」或「添加到主屏幕」。', 'warn'));
+      } catch (err) {
+        this.showToast('未能进入全屏，请从浏览器菜单选择「全屏」。', 'warn');
+      }
+      setTimeout(() => this.updateFullscreenUI(), 350);
     }
 
     /* ---------------- 导航 ---------------- */
@@ -860,6 +899,7 @@
         }
         B.audio.setScene(scene);
       }
+      if (this.mobile) this.mobile.onState(state, game);
     }
 
     /* ---------------- 输入事件 ---------------- */
@@ -881,6 +921,9 @@
         const def = B.GRAPHICS[key];
         if (def) this.showToast(`画质切换为「${def.label}」· ${def.desc}`, 'info');
       });
+      u.btnPauseFullscreen.addEventListener('click', () => { B.audio.sfx('click'); this.toggleFullscreen(); });
+      document.addEventListener('fullscreenchange', () => { this.updateFullscreenUI(); this.tryLockLandscape(); });
+      document.addEventListener('webkitfullscreenchange', () => { this.updateFullscreenUI(); this.tryLockLandscape(); });
       u.btnHudSound.addEventListener('click', () => this.toggleSound());
       u.btnSetupBack.addEventListener('click', () => this.backFromSetup());
       u.btnEmbark.addEventListener('click', () => this.embark());
@@ -1085,6 +1128,7 @@
     updateHud(game) {
       const run = game.run;
       if (!run || game.state === 'home' || game.state === 'end') return;
+      if (this.mobile) { this.mobile.updateHud(game); return; }
       const c = this._hud;
       if (!c.hpPct) c.hpPct = -1;
       const hpPct = Math.max(0, Math.min(100, run.hp / run.maxHp * 100));
@@ -1577,6 +1621,7 @@
   window.addEventListener('DOMContentLoaded', () => {
     window.BUD.app = new App();
     window.BUD.app.init();
+    if (window.BUD.Mobile) window.BUD.Mobile.attach(window.BUD.app);
   });
 
   B.App = App;

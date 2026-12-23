@@ -85,6 +85,8 @@
       this.shake = 0;
       this.hurtFlash = 0;
       this.hitStop = 0; this.hitStopCd = 0; this.swingSeq = 0; this._swingHits = new Map();
+      this.touchMove = { x: 0, y: 0 };
+      this.mobile = false; this.mobileProfile = 'balanced';
       this.levelFlash = 0;
       this.biome = 'meadow';
       this.groundCache = {};
@@ -105,6 +107,11 @@
     }
 
     computeDpr(scale) {
+      if (this.mobile) {
+        const mq = B.MOBILE_QUALITY[this.mobileProfile] || B.MOBILE_QUALITY.balanced;
+        const mobileBase = (window.devicePixelRatio || 1) * (scale || 1);
+        return Math.min(mq.dprMax, Math.max(mq.dprMin, mobileBase));
+      }
       const preset = B.GRAPHICS[this.quality] || B.GRAPHICS.high;
       const base = (window.devicePixelRatio || 1) * scale;
       return Math.min(preset.max, Math.max(preset.min, base * preset.super));
@@ -183,7 +190,7 @@
         }
       });
       window.addEventListener('keyup', (ev) => { this.keys[ev.code] = false; });
-      window.addEventListener('blur', () => { this.keys = Object.create(null); });
+      window.addEventListener('blur', () => { this.keys = Object.create(null); this.touchMove = { x: 0, y: 0 }; });
       document.addEventListener('visibilitychange', () => {
         if (document.hidden && this.state === 'wave') this.pause();
       });
@@ -196,8 +203,9 @@
       if (k.KeyD || k.ArrowRight) x += 1;
       if (k.KeyW || k.ArrowUp) y -= 1;
       if (k.KeyS || k.ArrowDown) y += 1;
-      const len = Math.hypot(x, y);
-      if (len > 0) { x /= len; y /= len; }
+      if (this.touchMove) { x += this.touchMove.x; y += this.touchMove.y; }
+      let len = Math.hypot(x, y);
+      if (len > 1) { x /= len; y /= len; len = 1; }
       return { x, y, len };
     }
 
@@ -327,6 +335,7 @@
       this.shop = null;
       this.worldTime = 0;
       this.keys = Object.create(null);
+      this.touchMove = { x: 0, y: 0 };
 
       const run = {
         character, difficulty, mapId: chosenMap, mode: guardMode ? 'guard' : 'adventure', result: null, recorded: false, dead: false,
@@ -4110,7 +4119,9 @@
     }
 
     addBurst(x, y, count, color, speed) {
-      if (this.particles.length > 430) return;
+      const mobile = !!this.mobile;
+      if (mobile) count = Math.max(1, Math.ceil(count * 0.55));
+      if (this.particles.length > (mobile ? 230 : 430)) return;
       for (let i = 0; i < count; i++) {
         const a = Math.random() * TAU, sp = rand(0.25, 1) * (speed || 120);
         const life = rand(0.22, 0.55);
@@ -4119,7 +4130,8 @@
           life, maxLife: life, size: rand(1.8, 4.4), color, drag: 2.2, glow: i % 3 === 0
         });
       }
-      if (this.particles.length > 460) this.particles.splice(0, this.particles.length - 460);
+      const cap = mobile ? 260 : 460;
+      if (this.particles.length > cap) this.particles.splice(0, this.particles.length - cap);
     }
 
     addFloatText(x, y, text, color, size) {

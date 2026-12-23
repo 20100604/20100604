@@ -701,6 +701,8 @@
      *  渲染入口：标题场景 / 战斗场景
      * ========================================================= */
     render() {
+      // 手机版的菜单 / 暂停 / 结算由独立的 DOM 层完整覆盖；这些状态不必再重绘被遮住的 Canvas。
+      if (this.mobile && ['home', 'shop', 'guardprep', 'levelup', 'paused', 'end'].indexOf(this.state) >= 0) return;
       const g = this.ctx;
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(0, 0, this.canvas.width, this.canvas.height);
@@ -792,15 +794,17 @@
       const t = this.time;
       g.drawImage(this.getGroundCanvas(this.biome), 0, 0, W, H);
 
-      // 雾光（屏幕空间，不受震屏影响）
-      g.save();
-      g.globalCompositeOperation = 'screen';
-      for (let i = 0; i < 4; i++) {
-        const x = 260 + i * 350 + Math.sin(t * 0.055 + i * 1.2) * 110;
-        const y = 270 + (i % 2) * 310 + Math.cos(t * 0.07 + i) * 50;
-        glow(g, x, y, 330, pal.glow, 0.035);
+      // 雾光（屏幕空间，不受震屏影响）。手机帧预算有限，省掉 4 个全屏级径向渐变。
+      if (!this.mobile) {
+        g.save();
+        g.globalCompositeOperation = 'screen';
+        for (let i = 0; i < 4; i++) {
+          const x = 260 + i * 350 + Math.sin(t * 0.055 + i * 1.2) * 110;
+          const y = 270 + (i % 2) * 310 + Math.cos(t * 0.07 + i) * 50;
+          glow(g, x, y, 330, pal.glow, 0.035);
+        }
+        g.restore();
       }
-      g.restore();
 
       if (this.quality !== 'standard') {
         this.drawQualityBackdrop(g, pal, t);
@@ -809,13 +813,14 @@
       // 远处的流萤
       g.save();
       g.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < this.fireflies.length; i++) {
+      const fireflyStep = this.mobile ? 2 : 1;
+      for (let i = 0; i < this.fireflies.length; i += fireflyStep) {
         const f = this.fireflies[i];
         const x = f.x + Math.sin(t * f.sp + f.ph) * f.ax;
         const y = f.y + Math.cos(t * f.sp * 0.7 + f.ph) * f.ay;
         if (x < 20 || x > W - 20 || y < 20 || y > H - 20) continue;
         const a = 0.12 + 0.36 * (0.5 + 0.5 * Math.sin(t * 2.2 * f.sp + f.ph));
-        g.fillStyle = rgba(pal.firefly, a * 0.16); circle(g, x, y, f.r * 3.3); g.fill();
+        if (!this.mobile) { g.fillStyle = rgba(pal.firefly, a * 0.16); circle(g, x, y, f.r * 3.3); g.fill(); }
         g.fillStyle = rgba(pal.firefly, a); circle(g, x, y, f.r); g.fill();
       }
       g.restore();
@@ -883,11 +888,11 @@
       g.restore();
 
       if (this.quality !== 'standard') this.drawAmbientMotes(g, pal, t, 'front');
-      // 屏幕后处理
-      g.drawImage(this.getVignette(), 0, 0, W, H);
+      // 屏幕后处理：手机跳过整屏暗角叠加（在低分辨率画布上代价高但观感收益很小）。
+      if (!this.mobile) g.drawImage(this.getVignette(), 0, 0, W, H);
       if (this.quality !== 'standard') this.drawColorGrade(g, pal);
       const hpFrac = run.maxHp > 0 ? run.hp / run.maxHp : 1;
-      if (this.state === 'wave' && hpFrac < 0.32 && !run.dead) {
+      if (this.state === 'wave' && hpFrac < 0.32 && !run.dead && !this.mobile) {
         const pulse = 0.12 + 0.09 * Math.sin(t * 6.5);
         const gr = g.createRadialGradient(W / 2, H / 2, 360, W / 2, H / 2, 900);
         gr.addColorStop(0, 'rgba(255,40,70,0)');
