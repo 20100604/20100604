@@ -128,6 +128,7 @@
       this.installPrompt = null; this._portrait = null; this._lastHudAt = 0;
       this._sig = {}; this.screenType = ''; this.lastState = '';
       this._resizeTimer = 0;
+      this.launchOpen = false; this._launchDismissed = false;
     }
 
     loadSettings() {
@@ -157,6 +158,7 @@
       this.registerSW();
       this.updateOrientation(true);
       this.onState(this.game.state, this.game);
+      this.maybeShowLaunchGate();
       this.startPerfWatch();
       return this;
     }
@@ -194,9 +196,19 @@
         <div id="m-screen" class="m-screen hidden"></div>
         <div id="m-modal" class="m-modal hidden"></div>
         <div id="m-toast" class="m-toast-stack" aria-live="polite"></div>
-        <div id="m-rotate" class="m-rotate hidden"><div class="mr-icon">↻</div><b>请横屏游玩</b><span>将手机横过来，继续在萤野里奔跑。</span></div>`;
+        <div id="m-rotate" class="m-rotate hidden"><div class="mr-icon">↻</div><b>请横屏游玩</b><span>将手机横过来，继续在萤野里奔跑。</span></div>
+        <div id="m-launch" class="m-launch hidden">
+          <span class="ml-badge">手机横屏版 · v${B.VERSION}</span>
+          <div class="ml-icon">${B.avatarSvg(B.CHARACTERS[0])}</div>
+          <h2>横屏全屏，进入萤野</h2>
+          <p>点一下开始，游戏会切换到全屏并锁定横屏。</p>
+          <button class="ml-start" type="button" data-mact="immersiveStart">横屏全屏开始 <i>→</i></button>
+          <button class="ml-skip" type="button" data-mact="immersiveSkip">暂不全屏，直接进入</button>
+          <small class="ml-note">iPhone 或部分浏览器不允许网页自动进入全屏时，请点浏览器分享菜单 →「添加到主屏幕」，再从主屏幕打开。</small>
+        </div>`;
       this.hud = $('m-hud'); this.screen = $('m-screen'); this.modal = $('m-modal'); this.rotate = $('m-rotate');
       this.bossEl = $('m-boss'); this.guardEl = $('m-guard'); this.bannerEl = $('m-banner'); this.touchEl = $('m-touch'); this.toastEl = $('m-toast');
+      this.launch = $('m-launch');
     }
 
     bind() {
@@ -219,7 +231,10 @@
       document.addEventListener('visibilitychange', () => { if (document.hidden) this.touch.reset(); });
       window.addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); this.installPrompt = ev; if (this.screenType === 'home') this.render(); });
       window.addEventListener('keydown', ev => { if (ev.code === 'Escape' && this.modalOpen) { this.closeModal(); ev.preventDefault(); } });
-      const fsChange = () => { if (this.screenType === 'home' || this.screenType === 'paused') this.render(); };
+      const fsChange = () => {
+        if (this.launchOpen && this.isFullscreen()) { this._launchDismissed = true; this.hideLaunchGate(); return; }
+        if (this.screenType === 'home' || this.screenType === 'paused') this.render();
+      };
       document.addEventListener('fullscreenchange', fsChange);
       document.addEventListener('webkitfullscreenchange', fsChange);
     }
@@ -264,6 +279,54 @@
 
     isFullscreen() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
 
+    isStandaloneMode() {
+      try { return window.matchMedia('(display-mode: fullscreen), (display-mode: standalone), (display-mode: minimal-ui)').matches; }
+      catch (err) { return false; }
+    }
+
+    shouldShowLaunchGate() {
+      if (this._launchDismissed) return false;
+      if (this.isStandaloneMode() || this.app.isFullscreen()) return false;
+      try { if (sessionStorage.getItem('budbound-launch-skipped') === '1') return false; } catch (err) { /* ignore */ }
+      return true;
+    }
+
+    maybeShowLaunchGate() {
+      if (!this.launch) return;
+      if (!this.shouldShowLaunchGate()) { this.launchOpen = false; this.launch.classList.add('hidden'); return; }
+      this.launchOpen = true;
+      this.launch.classList.remove('hidden');
+      this.updateOrientation(true);
+    }
+
+    hideLaunchGate() {
+      if (!this.launch) return;
+      this.launchOpen = false;
+      this.launch.classList.add('hidden');
+      if (this.touch) this.touch.reset();
+      this.updateOrientation(true);
+      this.render();
+    }
+
+    beginImmersive() {
+      this._launchDismissed = true;
+      let p;
+      try { p = this.app.enterImmersive ? this.app.enterImmersive() : Promise.resolve({ fullscreen: false, landscape: false, supported: false }); }
+      catch (err) { p = Promise.resolve({ fullscreen: false, landscape: false, supported: false }); }
+      this.hideLaunchGate();
+      Promise.resolve(p).then(res => {
+        if (!res || !res.fullscreen) this.showToast('浏览器未允许自动全屏：请从浏览器菜单选「添加到主屏幕」，或直接把手机横过来。', 'info');
+        else if (res.landscape === false) this.showToast('已进入全屏；当前浏览器不支持自动锁定横屏，请把手机横过来。', 'info');
+        this.render();
+      }).catch(() => {});
+    }
+
+    skipLaunchGate() {
+      this._launchDismissed = true;
+      try { sessionStorage.setItem('budbound-launch-skipped', '1'); } catch (err) { /* ignore */ }
+      this.hideLaunchGate();
+    }
+
     isPortraitRaw() { return window.innerHeight > window.innerWidth * 1.04; }
 
     updateOrientation(force) {
@@ -272,7 +335,7 @@
       if (!force && p === this._portrait) return false;
       this._portrait = p;
       this.root.classList.toggle('portrait', p);
-      this.rotate.classList.toggle('hidden', !p);
+      this.rotate.classList.toggle('hidden', !p || this.launchOpen);
       if (p) {
         this.touch.reset();
         if (this.game.state === 'wave') this.game.pause();
@@ -328,6 +391,8 @@
       if (act === 'back') { app.backFromSetup(); this.render(); return; }
       if (act === 'guide') { this.openGuide(); return; }
       if (act === 'fullscreen') { if (this.app.toggleFullscreen) this.app.toggleFullscreen(); setTimeout(() => { if (this.screenType === 'home' || this.screenType === 'paused') this.render(); }, 320); return; }
+      if (act === 'immersiveStart') { this.beginImmersive(); return; }
+      if (act === 'immersiveSkip') { this.skipLaunchGate(); return; }
       if (act === 'closeModal') { this.closeModal(); return; }
       if (act === 'char') { app.selectedChar = d.id; app.syncSelections(); this.render(); return; }
       if (act === 'diff') { app.selectedDiff = d.id; app.syncSelections(); this.render(); return; }

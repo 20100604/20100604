@@ -433,3 +433,43 @@ body.mobile #stage { pointer-events: none; }
   .m-btn.m-big span { font-size: 15px; }
   .m-pick.m-char { min-width: 150px; }
 }
+
+/* =========================================================
+   v3.2.0 启动入口：用户第一次点击时请求全屏并锁定横屏。
+   浏览器要求全屏必须由用户手势触发，所以用这一层“横屏全屏开始”代替纯自动。
+   ========================================================= */
+.m-launch {
+  position: absolute; inset: 0; z-index: 450; pointer-events: auto;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 6px; padding: max(14px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+  overflow-y: auto; text-align: center;
+  background: radial-gradient(ellipse at 50% 34%, #154a3c 0%, #082725 40%, #031113 100%);
+}
+.ml-badge { font-size: 11px; font-weight: 800; letter-spacing: 2px; color: #8fe8c4; }
+.ml-icon {
+  width: 88px; height: 88px; flex: 0 0 88px; margin: 1px 0 2px; padding: 6px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 25%, rgba(228, 255, 244, .3), rgba(12, 55, 47, .9));
+  border: 1px solid rgba(177, 244, 219, .34);
+  box-shadow: 0 0 42px -14px rgba(129, 246, 194, .65), inset 0 0 18px rgba(129, 246, 194, .12);
+}
+.ml-icon svg { width: 100%; height: 100%; display: block; }
+.m-launch h2 { margin: 0; font-size: 35px; line-height: 1.2; letter-spacing: 2px; font-weight: 900; color: #f6ffed; text-shadow: 0 4px 0 rgba(3, 19, 16, .75), 0 0 44px rgba(124, 240, 189, .2); }
+.m-launch p { margin: 0 0 5px; font-size: 13px; line-height: 1.5; color: #b2d8ca; }
+.ml-start {
+  min-height: 54px; padding: 0 30px; border-radius: 17px;
+  background: linear-gradient(135deg, #a4f5c8, #5fc9a5) !important; color: #03261e !important;
+  font-size: 20px !important; font-weight: 900 !important; letter-spacing: 1px;
+  box-shadow: 0 8px 28px -12px rgba(128, 240, 192, .9);
+}
+.ml-start i { font-style: normal; margin-left: 4px; }
+.ml-start.pressed { transform: scale(.97); }
+.ml-skip { min-height: 34px; padding: 4px 12px; color: #a9cbbd; font-size: 12px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.ml-note { display: block; max-width: 480px; margin-top: 1px; font-size: 10.5px; line-height: 1.45; color: #7ea99a; }
+@media (max-height: 370px) {
+  .ml-icon { width: 58px; height: 58px; flex-basis: 58px; margin: 0; }
+  .m-launch h2 { font-size: 27px; }
+  .m-launch p { font-size: 11.5px; margin-bottom: 2px; }
+  .ml-start { min-height: 44px; font-size: 17px !important; }
+  .ml-note { font-size: 9.5px; line-height: 1.35; }
+  .m-launch { gap: 4px; }
+}

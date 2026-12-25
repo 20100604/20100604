@@ -507,6 +507,33 @@
       setTimeout(() => this.updateFullscreenUI(), 350);
     }
 
+    enterImmersive() {
+      const doc = document, el = doc.documentElement;
+      const already = this.isFullscreen();
+      const request = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (!already && !request) return Promise.resolve({ fullscreen: false, landscape: false, supported: false });
+      let reqPromise;
+      if (already) reqPromise = Promise.resolve();
+      else {
+        try { reqPromise = request.call(el); }
+        catch (err) { return Promise.resolve({ fullscreen: false, landscape: false, supported: false }); }
+      }
+      return Promise.resolve(reqPromise).then(() => {
+        this.updateFullscreenUI();
+        let lock = null;
+        try {
+          if (screen.orientation && screen.orientation.lock) lock = screen.orientation.lock('landscape');
+        } catch (err) { lock = null; }
+        if (lock && typeof lock.then === 'function') {
+          return lock.then(
+            () => ({ fullscreen: this.isFullscreen(), landscape: true, supported: true }),
+            () => ({ fullscreen: this.isFullscreen(), landscape: false, supported: true })
+          );
+        }
+        return { fullscreen: this.isFullscreen(), landscape: false, supported: true };
+      }).catch(() => ({ fullscreen: this.isFullscreen(), landscape: false, supported: false }));
+    }
+
     /* ---------------- 导航 ---------------- */
     openSetup(from, mode) {
       this.setupFrom = from || 'home';
