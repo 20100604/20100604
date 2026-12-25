@@ -791,6 +791,7 @@
       const wt = this.worldTime;
       const t = this.time;
       g.drawImage(this.getGroundCanvas(this.biome), 0, 0, W, H);
+      this.drawBiomeLife(g, pal, wt);
 
       // 雾光（屏幕空间，不受震屏影响）
       g.save();
@@ -1003,6 +1004,52 @@
           g.fillStyle = rgba(color, a * (theme === 'ember' ? 1.35 : 0.8));
           circle(g, x, y, (theme === 'ember' ? 1.3 : 1.7) + s * 1.2); g.fill();
           if (theme === 'spore' || theme === 'ember') { g.fillStyle = rgba(color, a * 0.18); circle(g, x, y, (theme === 'ember' ? 4 : 6) + s * 3); g.fill(); }
+        }
+      }
+      g.restore();
+    },
+
+    // v5 真实感第一遍：每幅世界独有的地表微光 / 空气生命；不增加全屏渐变，手机流畅档也只画少量形状。
+    drawBiomeLife(g, pal, wt) {
+      const A = B.ARENA, low = this.mobile, n = low ? 12 : 22, t = wt;
+      g.save();
+      if (this.biome === 'meadow') {
+        for (let i = 0; i < n; i++) {
+          const x = A.x + 28 + ((i * 181 + 17) % (A.w - 56)), y = A.y + 26 + ((i * 113 + i * i * 7) % (A.h - 52));
+          const a = 0.12 + 0.28 * (0.5 + 0.5 * Math.sin(t * 1.05 + i * 1.7));
+          g.fillStyle = 'rgba(226,255,210,' + a.toFixed(3) + ')';
+          g.beginPath(); g.ellipse(x, y, 1.8 + (i % 3) * .45, 0.9 + (i % 2) * .3, 0, 0, TAU); g.fill();
+          if (i % 4 === 0) { g.strokeStyle = 'rgba(139,234,183,' + (a * .8).toFixed(3) + ')'; g.lineWidth = 1; g.beginPath(); g.moveTo(x - 7, y + 5); g.quadraticCurveTo(x, y - 7, x + 7, y + 5); g.stroke(); }
+        }
+      } else if (this.biome === 'grove') {
+        for (let i = 0; i < n; i++) {
+          const x = A.x + 36 + ((i * 197 + 31) % (A.w - 72)), y = A.y + 20 + ((i * 137 + i * i * 9) % (A.h - 40));
+          const a = .10 + .26 * (.5 + .5 * Math.sin(t * 1.2 + i));
+          g.fillStyle = 'rgba(175,205,255,' + a.toFixed(3) + ')';
+          g.beginPath(); g.ellipse(x, y - ((t * (7 + i % 4)) % 22), 1.4 + (i % 3) * .5, 1.2 + (i % 4) * .35, i * .7, 0, TAU); g.fill();
+          if (i % 5 === 0) { g.strokeStyle = 'rgba(172,147,255,' + (a * .55).toFixed(3) + ')'; g.lineWidth = 1.2; g.beginPath(); g.ellipse(x + 16, y + 10, 12 + (i % 4) * 2, 5 + (i % 3), 0, 0, TAU); g.stroke(); }
+        }
+      } else if (this.biome === 'ember') {
+        for (let i = 0; i < n; i++) {
+          const x = A.x + 42 + ((i * 211 + 13) % (A.w - 84)), base = A.y + 40 + ((i * 149 + i * i * 5) % (A.h - 80));
+          const rise = (t * (11 + (i % 5) * 4) + i * 23) % 90, y = base - rise, a = (1 - rise / 90) * (.22 + .24 * (0.5 + 0.5 * Math.sin(t * 3 + i)));
+          g.fillStyle = i % 3 === 0 ? 'rgba(255,224,164,' + a.toFixed(3) + ')' : 'rgba(255,126,84,' + a.toFixed(3) + ')';
+          g.beginPath(); g.arc(x + Math.sin(t * .9 + i) * 7, y, 1.4 + (i % 3) * .6, 0, TAU); g.fill();
+          if (i % 6 === 0) { g.strokeStyle = 'rgba(255,132,79,' + (a * .55).toFixed(3) + ')'; g.lineWidth = 1.1; g.beginPath(); g.moveTo(x - 18, base + 15); g.lineTo(x - 5, base + 12); g.lineTo(x + 6, base + 16); g.lineTo(x + 22, base + 10); g.stroke(); }
+        }
+      } else if (this.biome === 'lake') {
+        for (let i = 0; i < Math.min(n, 14); i++) {
+          const x = A.x + 55 + ((i * 223 + 21) % (A.w - 110)), y = A.y + 45 + ((i * 151 + i * i * 3) % (A.h - 90));
+          const p = (t * .16 + i * .17) % 1, a = (1 - p) * .22;
+          g.strokeStyle = 'rgba(171,233,255,' + a.toFixed(3) + ')'; g.lineWidth = 1.1;
+          g.beginPath(); g.ellipse(x, y, 12 + p * 24, 4 + p * 8, 0, 0, TAU); g.stroke();
+          if (i % 3 === 0) { g.strokeStyle = 'rgba(218,251,255,.16)'; g.beginPath(); g.moveTo(x - 36, y + 16); g.quadraticCurveTo(x, y + 10 + Math.sin(t + i) * 3, x + 36, y + 16); g.stroke(); }
+        }
+      } else if (this.biome === 'sky') {
+        for (let i = 0; i < Math.min(n, 12); i++) {
+          const x = A.x + ((i * 251 + 70) % A.w), y = A.y + ((i * 173 + 90) % A.h), a = .035 + .04 * (0.5 + 0.5 * Math.sin(t * .5 + i));
+          g.fillStyle = 'rgba(5,24,40,' + a.toFixed(3) + ')'; g.beginPath(); g.ellipse(x + Math.sin(t * .15 + i) * 24, y, 95 + (i % 3) * 30, 24 + (i % 4) * 8, -.15, 0, TAU); g.fill();
+          if (i % 3 === 0) { g.fillStyle = 'rgba(255,241,194,' + ((.2 + .25 * (0.5 + 0.5 * Math.sin(t * 1.7 + i))) ).toFixed(3) + ')'; g.beginPath(); g.arc(A.x + 100 + (i * 277) % (A.w - 200), A.y + 80 + (i * 131) % (A.h - 160), 1.6, 0, TAU); g.fill(); }
         }
       }
       g.restore();

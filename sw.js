@@ -1,6 +1,6 @@
 /* 芽斗士：萤野狂潮 · v3.0.0 PWA service worker
    只预缓存运行时资源；README 与 screenshots 不进入离线包。 */
-const VERSION = '3.4.0';
+const VERSION = '3.5.0';
 const CACHE = 'budbound-v' + VERSION;
 const CORE = [
   './', './index.html', './manifest.webmanifest',

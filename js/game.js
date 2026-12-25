@@ -46,7 +46,9 @@
   }
   function xpForLevel(level) {
     const l = Math.max(0, level - 1);
-    return Math.round(22 + 16 * l + 2.3 * Math.pow(l, 1.55));
+    // v5 节奏：前 10 级保持原有成长速度，11 级起逐步拉高升级经验，把一局选牌压回约 18–22 次。
+    const late = 1 + 0.6 * Math.max(0, level - 10);
+    return Math.round((22 + 16 * l + 2.3 * Math.pow(l, 1.55)) * late);
   }
 
   class Game {
@@ -412,21 +414,23 @@
       const mapMods = (B.BIOMES[run.mapId] && B.BIOMES[run.mapId].mods) || {};
       if (mapMods.stats) addStats(mapMods.stats);
       if (run.eventBuff) addStats(run.eventBuff);
-      s.maxHp = Math.max(10, Math.round(hpFlat));
-      // 属性软上限：避免后期数值失控，也让面板始终清晰可信。
-      s.regen = clamp(s.regen, 0, 16);
-      s.speed = Math.max(-60, s.speed);
-      s.attackSpeed = clamp(s.attackSpeed, -70, 300);
-      s.pickup = Math.max(20, s.pickup);
-      s.damage = clamp(s.damage, 0, 300);
-      s.crit = clamp(s.crit, 0, 75);
-      s.critDmg = clamp(s.critDmg, 0, 400);
-      s.armor = clamp(s.armor, 0, 60);
-      s.dodge = clamp(s.dodge, -25, 40);
-      s.lifesteal = clamp(s.lifesteal, 0, 25);
-      s.range = clamp(s.range, -30, 250);
-      s.harvest = clamp(s.harvest, 0, 120);
-      s.luck = clamp(s.luck, -100, 200);
+      // v5 最终面板硬上限：在角色、升级卡、奇物、共鸣、地图赐福全部相加之后统一生效。
+      // 仅限制正收益；负面属性仍保留其原有下限（例如低移速装备的代价不会被“封顶”掉）。
+      const cap = B.UPGRADE_STAT_CAPS;
+      s.maxHp = Math.min(cap.maxHp, Math.max(10, Math.round(hpFlat)));
+      s.regen = clamp(s.regen, 0, cap.regen);
+      s.speed = clamp(s.speed, -60, cap.speed);
+      s.attackSpeed = clamp(s.attackSpeed, -70, cap.attackSpeed);
+      s.pickup = clamp(s.pickup, 20, cap.pickup);
+      s.damage = clamp(s.damage, 0, cap.damage);
+      s.crit = clamp(s.crit, 0, cap.crit);
+      s.critDmg = clamp(s.critDmg, 0, cap.critDmg);
+      s.armor = clamp(s.armor, 0, cap.armor);
+      s.dodge = clamp(s.dodge, -25, cap.dodge);
+      s.lifesteal = clamp(s.lifesteal, 0, cap.lifesteal);
+      s.range = clamp(s.range, -30, cap.range);
+      s.harvest = clamp(s.harvest, 0, cap.harvest);
+      s.luck = clamp(s.luck, -100, cap.luck);
       run.stats = s;
       run.maxHp = s.maxHp;
       if (!run.hp || run.hp <= 0) run.hp = oldMax ? Math.min(run.hp || 1, s.maxHp) : s.maxHp;
@@ -1327,42 +1331,52 @@
       }
       if (run.statDraftCount == null) run.statDraftCount = run.upgradePicks || 0;
       const picks = (run.statDraftCount || 0) + 1;
-      const pool = B.UPGRADES.filter(u => {
-        const cur = run.stats[u.stat] == null ? (u.stat === 'maxHp' ? run.maxHp : 0) : run.stats[u.stat];
+      const statValue = stat => run.stats[stat] == null ? (stat === 'maxHp' ? run.maxHp : 0) : run.stats[stat];
+      // v5：属性牌必须同时受“升级卡累计预算”和“最终面板硬上限”约束。
+      // 两个余量都至少够一张最低品级的牌，才不会发出实际已无收益的废卡。
+      const eligible = u => {
+        const budget = B.UPGRADE_STAT_BUDGETS[u.stat];
         const cap = B.UPGRADE_STAT_CAPS[u.stat];
-        return cap == null || cur < cap - 0.001;
-      });
-      const chosen = [];
+        if (budget == null || cap == null) return false;
+        const minGain = (B.UPGRADE_CARD_VALUES[u.stat] || [u.base])[0] || 0;
+        return (run.statBonus[u.stat] || 0) + minGain <= budget + 0.001 && statValue(u.stat) + minGain <= cap + 0.001;
+      };
+      const pool = B.UPGRADES.filter(eligible);
+      const chosen = [], chosenIds = new Set();
       // 每个类别优先提供一张，帮助玩家在输出 / 生存 / 功能之间直接比较；满层类别不足时再从其他类别补足。
       for (const cat of B.UPGRADE_CATEGORIES) {
         if (chosen.length >= 3) break;
-        const cand = pool.filter(u => cat.stats.includes(u.stat) && !chosen.includes(u));
-        if (cand.length) chosen.push(cand[Math.floor(Math.random() * cand.length)]);
+        const cand = pool.filter(u => cat.stats.includes(u.stat) && !chosenIds.has(u.id));
+        if (cand.length) { const u = cand[Math.floor(Math.random() * cand.length)]; chosen.push(u); chosenIds.add(u.id); }
       }
       let guard = 0;
       while (chosen.length < 3 && guard++ < 20) {
-        const cand = pool.filter(u => !chosen.includes(u));
+        const cand = pool.filter(u => !chosenIds.has(u.id));
         if (!cand.length) break;
-        chosen.push(cand[Math.floor(Math.random() * cand.length)]);
+        const u = cand[Math.floor(Math.random() * cand.length)]; chosen.push(u); chosenIds.add(u.id);
       }
       if (!chosen.length) { run.levelChoices = []; return; }
       const grades = chosen.map(() => B.rollUpgradeGrade(picks));
-      // 品级保底：第 4 次至少 Ⅱ，第 9 次至少 Ⅲ；第 13 次起连续 3 次没有 Ⅳ，则下一次必出 Ⅳ。
+      // 品级保底：第 4 次至少 Ⅱ，第 9 次至少 Ⅲ；第 13 次起连续 4 次没有 Ⅳ，则下一次必出 Ⅳ（旧为 3 次）。
       if (picks >= 4 && !grades.some(g => g >= 1)) grades[Math.floor(Math.random() * grades.length)] = 1;
       if (picks >= 9 && !grades.some(g => g >= 2)) grades[Math.floor(Math.random() * grades.length)] = 2;
-      if (picks >= 13 && (run.upgradePityIV || 0) >= 3 && !grades.some(g => g >= 3)) grades[Math.floor(Math.random() * grades.length)] = 3;
+      if (picks >= 13 && (run.upgradePityIV || 0) >= 4 && !grades.some(g => g >= 3)) grades[Math.floor(Math.random() * grades.length)] = 3;
       if (picks >= 13) {
         if (grades.some(g => g >= 3)) run.upgradePityIV = 0;
-        else run.upgradePityIV = Math.min(3, (run.upgradePityIV || 0) + 1);
+        else run.upgradePityIV = Math.min(4, (run.upgradePityIV || 0) + 1);
       }
       run.levelChoices = chosen.map((u, i) => {
         const gradeIndex = grades[i], grade = B.UPGRADE_GRADES[gradeIndex];
-        const baseVal = B.upgradeValue(u, run.level);
+        // 单卡值只由品级决定，不再随 run.level 增长，也不再乘旧版品级倍率。
         const rawGain = B.upgradeGradeGain(u, run.level, gradeIndex);
-        const cur = run.stats[u.stat] == null ? (u.stat === 'maxHp' ? run.maxHp : 0) : run.stats[u.stat];
+        const cur = statValue(u.stat);
+        const budget = B.UPGRADE_STAT_BUDGETS[u.stat];
         const cap = B.UPGRADE_STAT_CAPS[u.stat];
-        const after = cap == null ? cur + rawGain : Math.min(cap, cur + rawGain);
-        const applied = Math.max(0, Math.round((after - cur) * 10) / 10);
+        const budgetRemain = Math.max(0, budget - (run.statBonus[u.stat] || 0));
+        const capRemain = Math.max(0, cap - cur);
+        const applied = Math.max(0, Math.round(Math.min(rawGain, budgetRemain, capRemain) * 10) / 10);
+        if (applied <= 0) return null;
+        const after = Math.min(cap, Math.round((cur + applied) * 10) / 10);
         const overflow = Math.max(0, Math.round((rawGain - applied) * 10) / 10);
         const meta = B.STAT_META[u.stat];
         const fmt = v => `${Math.round(v * 10) / 10}${meta.unit}`;
@@ -1370,13 +1384,13 @@
         return {
           id: u.id, name: u.name, glyph: u.glyph, color: u.color, stat: u.stat,
           grade: gradeIndex, gradeLabel: grade.label, gradeName: grade.name, gradeColor: grade.color, gradeKey: grade.key, mult: grade.mult,
-          category: cat.id, categoryName: cat.name, baseValue: baseVal, rawValue: rawGain, value: applied,
+          category: cat.id, categoryName: cat.name, baseValue: rawGain, rawValue: rawGain, value: applied,
           before: cur, after, beforeText: fmt(cur), afterText: fmt(after),
           text: `${meta.name} ${fmt(cur)} → ${fmt(after)}`,
-          formulaText: `基础 +${baseVal}${meta.unit} × ${grade.mult}${overflow > 0 ? ` · 溢出 ${overflow}${meta.unit} 不计` : ''}`,
+          formulaText: overflow > 0 ? `品级固定 +${fmt(rawGain)} · 上限保护实际 +${fmt(applied)}` : `品级固定值 +${fmt(rawGain)}`,
           overflow, flavor: u.flavor
         };
-      });
+      }).filter(Boolean);
     }
 
     openLevelUp(returnTo) {
@@ -2146,6 +2160,12 @@
       return best;
     }
 
+    activeEnemyCap(wave) {
+      // v5：PC 与清晰档允许更高的同屏压力；流畅/均衡手机按档位封顶，防止特效与 AI 过载。
+      const profile = this.mobile ? this.mobileProfile : 'high';
+      return Math.min(B.enemyActiveCapMax(profile), 28 + Math.floor(4.8 * wave));
+    }
+
     updateSpawning(dt) {
       const run = this.run;
       const wave = run.wave;
@@ -2179,10 +2199,10 @@
         }
       }
       if (run.waveTime >= dur - 0.25) return;
-      const ramp = clamp((wave - 1) / 8, 0, 1);
+      const ramp = clamp((wave - 1) / 5, 0, 1);
       const spawnScale = 1 + (diff.spawn - 1) * ramp;
-      const interval = Math.max(0.28, 1.1 - wave * 0.028) / spawnScale;
-      const cap = Math.min(108, 28 + wave * 4);
+      const interval = Math.max(0.30, 1.08 - 0.024 * (wave - 1)) / B.enemyRateMult(wave) / spawnScale;
+      const cap = this.activeEnemyCap(wave);
       run.spawnTimer -= dt;
       let guard = 0;
       while (run.spawnTimer <= 0 && guard++ < 4) {
@@ -2193,10 +2213,10 @@
 
     spawnPack() {
       const run = this.run, wave = run.wave;
-      const cap = Math.min(108, 28 + wave * 4);
+      const cap = this.activeEnemyCap(wave);
       const space = cap - this.enemies.length;
       if (space <= 0) return;
-      const n = Math.min(space, 1 + Math.floor((wave - 1) / 4) + (Math.random() < 0.38 ? 1 : 0));
+      const n = Math.min(space, 1 + Math.floor((wave - 1) / 3) + (Math.random() < 0.45 ? 1 : 0));
       const pool = B.getSpawnPool(wave);
       // 在主角周围一圈稍远的位置撕开裂隙，让第一波很快就有事可做。
       // 如果主角贴着墙角，则退回边缘生成，避免把怪物直接刷在脸上。
@@ -2226,19 +2246,21 @@
       const def = B.ENEMIES[kind];
       if (!def) return null;
       const run = this.run, wave = run.wave;
-      const ramp = clamp((wave - 1) / 8, 0, 1);
+      const ramp = clamp((wave - 1) / 5, 0, 1);
       const diffHp = 1 + (run.difficulty.hp - 1) * ramp;
       const diffDmg = 1 + (run.difficulty.dmg - 1) * ramp;
-      const hpMult = (1 + 0.22 * (wave - 1) + 0.022 * (wave - 1) * (wave - 1)) * diffHp;
+      const hpMult = B.enemyHpMult(wave) * diffHp;
       const adventure = run.mode !== 'guard';
       const enemyRate = adventure ? B.enemyRateMult(wave) : 1;
       const dmgMult = (adventure ? B.enemyDamageMult(wave) : (1 + 0.045 * (wave - 1))) * diffDmg;
+      // 出怪密度可以涨到 2 倍，但敌人施法/远程读条频率只小幅加快，避免高波弹幕不可读。
+      const attackRate = Math.min(1.5, enemyRate);
       let hp = def.hp * hpMult;
       let dmg = def.dmg * dmgMult;
       let r = def.radius;
-      let speed = def.speed * (1 + 0.008 * (wave - 1));
+      let speed = def.speed * (1 + Math.min(0.08, 0.004 * (wave - 1)));
       let xp = def.xp, gold = def.gold;
-      if (opts.elite) { hp *= 4.2; dmg *= 1.25; r *= 1.3; speed *= 1.04; xp *= 3; gold *= 3; }
+      if (opts.elite) { hp *= 4.8; dmg *= 1.35; r *= 1.3; speed *= 1.04; xp *= 3; gold *= 3; }
       if (opts.hpScale) hp *= opts.hpScale;
       const spawnT = opts.spawnT == null ? 0.6 : opts.spawnT;
       const e = {
@@ -2249,7 +2271,7 @@
         hitFlash: 0, slowTime: 0, slowFactor: 1, stun: 0,
         bleedTime: 0, bleedDps: 0, bleedAccum: 0,
         burnTime: 0, burnDps: 0, burnAccum: 0, lastDx: 0, lastDy: 0,
-        attackTimer: def.boss ? Math.max(1.15, 1.7 / enemyRate) : (def.ranged && adventure ? Math.max(1.1, rand(0.8, 2.1) / enemyRate) : rand(0.8, 2.1)),
+        attackTimer: def.boss ? Math.max(1.15, 1.7 / attackRate) : (def.ranged && adventure ? Math.max(1.1, rand(0.8, 2.1) / attackRate) : rand(0.8, 2.1)),
         castT: 0, castType: '', castCount: 0, enraged: false,
         seed: Math.random() * 20
       };
@@ -2269,7 +2291,7 @@
         e.variant = ev.boss;
         e.variantId = this.biome;
         e.name = `${def.name} · ${ev.boss.name}`;
-        e.variantTimer = Math.max(4.2, 6.2 / enemyRate);
+        e.variantTimer = Math.max(4.2, 6.2 / attackRate);
       }
       if (!e.boss) {
         const fp = this.freePoint(e.x, e.y, r * 0.78 + 8);

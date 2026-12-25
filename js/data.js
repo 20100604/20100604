@@ -7,7 +7,7 @@ window.BUD = window.BUD || {};
 
   B.TITLE = '芽斗士';
   B.SUBTITLE = '萤野狂潮';
-  B.VERSION = '3.4.0';
+  B.VERSION = '3.5.0';
 
   // 2.4 画质档位：只影响渲染精度、环境粒子与光影层，不影响战斗数值。
   B.GRAPHICS = {
@@ -56,12 +56,12 @@ window.BUD = window.BUD || {};
     critDmg: { name: '暴击伤害', glyph: '芒', color: '#ff9d55', unit: '%', signed: true, desc: '暴击时额外造成的伤害' },
     armor: { name: '护甲', glyph: '盾', color: '#a9c4d4', unit: '', signed: true, desc: '减少受到的伤害' },
     speed: { name: '移速', glyph: '靴', color: '#89e7ff', unit: '%', signed: true, desc: '移动速度' },
-    dodge: { name: '闪避', glyph: '影', color: '#c3a8ff', unit: '%', signed: true, desc: '完全躲开一次伤害的几率（上限 40%）' },
-    lifesteal: { name: '吸血', glyph: '露', color: '#ff7f9d', unit: '%', signed: true, desc: '每次命中按几率回复1点生命（上限 25%）' },
+    dodge: { name: '闪避', glyph: '影', color: '#c3a8ff', unit: '%', signed: true, desc: '完全躲开一次伤害的几率（上限 30%）' },
+    lifesteal: { name: '吸血', glyph: '露', color: '#ff7f9d', unit: '%', signed: true, desc: '每次命中按几率回复1点生命（上限 12%）' },
     regen: { name: '再生', glyph: '芽', color: '#7ef2a1', unit: '/秒', signed: true, desc: '每秒恢复的生命' },
     range: { name: '射程', glyph: '镜', color: '#8ad7ff', unit: '%', signed: true, desc: '提高武器攻击距离' },
     pickup: { name: '拾取', glyph: '萤', color: '#ffe085', unit: '', signed: true, desc: '自动吸引灵砂与灵光的范围' },
-    harvest: { name: '收获', glyph: '穗', color: '#ffd166', unit: '%', signed: true, desc: '提高获得的灵砂数量（上限 +120%）' },
+    harvest: { name: '收获', glyph: '穗', color: '#ffd166', unit: '%', signed: true, desc: '提高获得的灵砂数量（上限 +100%）' },
     luck: { name: '幸运', glyph: '运', color: '#b0f36e', unit: '', signed: true, desc: '提高高稀有度商品出现的概率' }
   };
 
@@ -87,12 +87,12 @@ window.BUD = window.BUD || {};
     {
       id: 'thorn', name: '荆棘', tag: '逆风生长', color: '#ffb454',
       desc: '敌人会逐波变强，攻势也更加凶猛。',
-      hp: 1.16, dmg: 1.08, spawn: 1.05, gold: 1.0
+     hp: 1.22, dmg: 1.12, spawn: 1.08, gold: 1.0
     },
     {
       id: 'nightmare', name: '梦魇', tag: '以芽之名', color: '#ff7c9c',
       desc: '为最老练的芽斗士准备的终极试炼。',
-      hp: 1.36, dmg: 1.22, spawn: 1.12, gold: 1.05
+     hp: 1.48, dmg: 1.28, spawn: 1.18, gold: 1.05
     }
   ];
 
@@ -627,24 +627,32 @@ window.BUD = window.BUD || {};
     { key: 'legend', label: 'Ⅳ', name: '传说', color: '#ffdb7c', mult: 2.4 }
   ];
   B.UPGRADE_GRADE_ODDS = [
-    { maxPicks: 4, odds: [60, 30, 9, 1] },
-    { maxPicks: 8, odds: [40, 35, 20, 5] },
-    { maxPicks: 12, odds: [22, 34, 30, 14] },
-    { maxPicks: Infinity, odds: [10, 27, 38, 25] }
+    { maxPicks: 4, odds: [65, 28, 6, 1] },
+    { maxPicks: 8, odds: [46, 36, 15, 3] },
+    { maxPicks: 12, odds: [30, 39, 25, 6] },
+    { maxPicks: Infinity, odds: [18, 34, 33, 15] }
   ];
   B.UPGRADE_CATEGORIES = [
     { id: 'offense', name: '输出', stats: ['damage', 'attackSpeed', 'crit', 'critDmg', 'range'] },
     { id: 'survival', name: '生存', stats: ['maxHp', 'armor', 'regen', 'dodge', 'lifesteal', 'speed'] },
     { id: 'utility', name: '功能', stats: ['pickup', 'harvest'] }
   ];
-  B.UPGRADE_STAT_CAPS = { damage: 300, attackSpeed: 300, crit: 75, critDmg: 400, armor: 60, dodge: 40, lifesteal: 25, regen: 16, range: 250, harvest: 120 };
+  // v5 平衡（手机 v3.5.0 / 电脑 v4.1.0-preview1 共用同一组表值）：
+  // UPGRADE_STAT_BUDGETS 只限制升级卡的累计贡献；UPGRADE_STAT_CAPS 是所有来源加完后的最终面板硬上限。
+  B.UPGRADE_STAT_BUDGETS = { damage: 80, attackSpeed: 80, crit: 30, critDmg: 100, armor: 24, dodge: 20, lifesteal: 8, regen: 5, range: 80, harvest: 50, maxHp: 80, speed: 30, pickup: 100 };
+  B.UPGRADE_STAT_CAPS = { damage: 150, attackSpeed: 120, crit: 60, critDmg: 200, armor: 40, dodge: 30, lifesteal: 12, regen: 8, range: 120, harvest: 100, maxHp: 260, speed: 45, pickup: 240, luck: 60 };
+  B.UPGRADE_CARD_VALUES = {
+    damage: [4, 5, 6, 7], attackSpeed: [4, 5, 6, 7], crit: [1, 1.5, 2, 2.5], critDmg: [8, 10, 12, 15], range: [4, 5, 6, 7],
+    maxHp: [6, 8, 10, 12], armor: [1, 1.5, 2, 2.5], speed: [3, 4, 5, 6], dodge: [1, 1.5, 2, 2.5], lifesteal: [0.5, 0.75, 1, 1.25],
+    regen: [0.25, 0.5, 0.75, 1], pickup: [10, 15, 20, 25], harvest: [4, 5, 6, 8]
+  };
   B.roundUpgradeValue = function (stat, value) {
     if (stat === 'regen') return Math.max(0.5, Math.round(value * 2) / 2);
     return Math.max(1, Math.round(value));
   };
   B.upgradeGradeGain = function (u, level, gradeIndex) {
-    const grade = B.UPGRADE_GRADES[gradeIndex] || B.UPGRADE_GRADES[0];
-    return B.roundUpgradeValue(u.stat, B.upgradeValue(u, level) * grade.mult);
+    const row = B.UPGRADE_CARD_VALUES[u.stat] || [u.base, u.base, u.base, u.base];
+    return B.roundUpgradeValue(u.stat, row[Math.max(0, Math.min(3, gradeIndex | 0))]);
   };
   B.rollUpgradeGrade = function (picks) {
     const row = B.UPGRADE_GRADE_ODDS.find(r => picks <= r.maxPicks) || B.UPGRADE_GRADE_ODDS[B.UPGRADE_GRADE_ODDS.length - 1];
@@ -992,8 +1000,11 @@ window.BUD = window.BUD || {};
   B.getBiome = function (wave) { return wave <= 7 ? 'meadow' : (wave <= 13 ? 'grove' : 'ember'); };
   B.waveDuration = function (wave) { return B.WAVE_DURATIONS[Math.min(wave - 1, B.WAVE_DURATIONS.length - 1)]; };
   // 怪物伤害与射速倍率：仅冒险模式（守卫模式拥有独立防线与首领节奏）。
-  B.enemyDamageMult = function (wave) { const n = Math.max(0, (wave || 1) - 1); return 1 + 0.05 * n + 0.001 * n * n; };
-  B.enemyRateMult = function (wave) { const n = Math.max(0, (wave || 1) - 1); return Math.min(1.6, 1 + 0.02 * n + 0.0005 * n * n); };
+  // v5 敌人成长：HP / 伤害 / 数量三条曲线在同一处维护，手机与电脑保持一致。
+  B.enemyHpMult = function (wave) { const n = Math.max(0, (wave || 1) - 1); return 1 + 0.26 * n + 0.032 * n * n; };
+  B.enemyDamageMult = function (wave) { const n = Math.max(0, (wave || 1) - 1); return 1 + 0.07 * n + 0.0035 * n * n; };
+  B.enemyRateMult = function (wave) { const n = Math.max(0, (wave || 1) - 1); return Math.min(2.05, 1 + 0.033 * n + 0.001 * n * n); };
+  B.enemyActiveCapMax = function (profile) { return profile === 'low' ? 96 : (profile === 'balanced' ? 112 : 124); };
   B.isBossWave = function (wave) { return wave === 10 || wave === 20; };
   B.bossIdForWave = function (wave) { return wave === 10 ? 'boss_crown' : (wave === 20 ? 'boss_final' : null); };
 
@@ -1077,8 +1088,8 @@ window.BUD = window.BUD || {};
     {
       icon: '属', title: '关键属性', lines: [
         '攻击：提高所有武器伤害。攻速：缩短攻击间隔。暴击率/暴击伤害：爆发来源。',
-        '护甲：按比例减伤。闪避：完全躲开一次伤害（上限 40%）。吸血：每次命中按几率恢复 1 点生命（上限 25%）。',
-        '收获：增加灵砂获得量（上限 +120%）。幸运：提高高稀有度商品出现概率。拾取：扩大自动吸取范围。'
+        '护甲：按比例减伤。闪避：完全躲开一次伤害（上限 30%）。吸血：每次命中按几率恢复 1 点生命（上限 12%）。',
+        '收获：增加灵砂获得量（上限 +100%）。幸运：提高高稀有度商品出现概率。拾取：扩大自动吸取范围。'
       ]
     },
     {
