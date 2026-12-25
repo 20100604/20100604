@@ -7,7 +7,7 @@ window.BUD = window.BUD || {};
 
   B.TITLE = '芽斗士';
   B.SUBTITLE = '萤野狂潮';
-  B.VERSION = '3.6.0';
+  B.VERSION = '3.7.0';
 
   // 2.4 画质档位：只影响渲染精度、环境粒子与光影层，不影响战斗数值。
   B.GRAPHICS = {
@@ -87,12 +87,12 @@ window.BUD = window.BUD || {};
     {
       id: 'thorn', name: '荆棘', tag: '逆风生长', color: '#ffb454',
       desc: '敌人会逐波变强，攻势也更加凶猛。',
-     hp: 1.22, dmg: 1.12, spawn: 1.08, gold: 1.0
+      hp: 1.22, dmg: 1.12, spawn: 1.08, gold: 1.0
     },
     {
       id: 'nightmare', name: '梦魇', tag: '以芽之名', color: '#ff7c9c',
       desc: '为最老练的芽斗士准备的终极试炼。',
-     hp: 1.48, dmg: 1.28, spawn: 1.18, gold: 1.05
+      hp: 1.48, dmg: 1.28, spawn: 1.18, gold: 1.05
     }
   ];
 
@@ -142,6 +142,36 @@ window.BUD = window.BUD || {};
       weapon: 'thunder_crossbow',
       palette: { body: '#43c7b4', dark: '#1b766d', light: '#d9fff1', leaf: '#f4d16e', accent: '#f4d16e', cheek: '#ff8f7e' },
       seal: '蕨'
+    },
+    {
+      id: 'ouou', name: '藕藕', title: '莲心守望', badge: '续航',
+      blurb: '在水泽边守着最后一盏灯的白藕精灵，慢慢来，但从不放弃。',
+      style: '把战场变成莲泽：贴近敌群，用减速与恢复打持久战。',
+      stats: { maxHp: 20, regen: 1, attackSpeed: -4, speed: -5 },
+      weapon: 'lotus_arc',
+      palette: { body: '#8fe3cc', dark: '#2f8f80', light: '#e2fff4', leaf: '#c8f78a', accent: '#ffd48a', cheek: '#ffa8b6' },
+      seal: '藕',
+      trait: { id: 'lotus', name: '莲叶泽', desc: '受到伤害时在脚下展开半径 140 的莲叶水泽 3 秒：其中敌人移速 -20%，自己每秒回复 1.5 生命。冷却 8 秒。' }
+    },
+    {
+      id: 'zhusun', name: '竹荪', title: '空谷唤灵', badge: '召唤',
+      blurb: '披着网纱裙的竹林小巫师，一吹竹哨，就会有小竹灵从地里钻出来。',
+      style: '召唤竹灵并肩作战，自己保持安全距离，让细密竹箭织成网。',
+      stats: { attackSpeed: 8, range: 10, maxHp: -12, harvest: -10 },
+      weapon: 'bamboo_repeater',
+      palette: { body: '#e8e2b8', dark: '#7b8f5f', light: '#fcffe2', leaf: '#b9ed82', accent: '#ffdb8a', cheek: '#ffc0a1' },
+      seal: '竹',
+      trait: { id: 'summon', name: '竹灵', desc: '每 14 秒在身旁唤醒一株竹灵（最多 2 株、持续 10 秒）；每株每 1.4 秒向 420 范围内的最近敌人射出一支穿透竹箭，伤害为当前基础伤害的 80%。' }
+    },
+    {
+      id: 'songzhen', name: '松针', title: '琥珀猎匠', badge: '控场',
+      blurb: '总把猎物封在金色树脂里的老猎手，最懂得等待猎物露出破绽。',
+      style: '先控再打：用封茧、减速与定身困住敌人，再把它们逐个击碎。',
+      stats: { damage: 10, critDmg: 20, maxHp: -10, speed: -5 },
+      weapon: 'amber_cocoon',
+      palette: { body: '#d4b36e', dark: '#86613d', light: '#ffecc0', leaf: '#ffe18b', accent: '#ffc868', cheek: '#ffad9a' },
+      seal: '松',
+      trait: { id: 'resin', name: '凝脂', desc: '对处于减速、定身、眩晕或封茧状态的敌人造成的伤害 +15%。' }
     }
   ];
 
@@ -179,6 +209,18 @@ window.BUD = window.BUD || {};
     amber_hive: `<svg viewBox="0 0 64 64" aria-hidden="true">${shadow}<g ${stroke}><path d="M14 25l16-9 20 11-1 23-17 9-19-11z" fill="#e9a94e"/><path d="M14 25l19 10 16-8M33 35v24M21 32l1 17 11 6 12-9 1-18M27 26l6 10 9-5" fill="none" stroke="#8c4d23" stroke-width="2.2"/><path d="M32 7l5 5 7-2M52 14l4 4" fill="none" stroke="#ffe28a" stroke-width="2.2"/></g><ellipse cx="33" cy="30" rx="5" ry="3.6" fill="#ffe58a" stroke="#5e3a1a" stroke-width="1.8"/><path d="M28 29l-5-3 5 5M38 29l5-3-5 5" fill="rgba(255,240,180,.7)"/><circle cx="8" cy="46" r="2.2" fill="#ffd76e"/><circle cx="56" cy="42" r="1.9" fill="#ffe28a"/></svg>`,
     star_fern_ballista: `<svg viewBox="0 0 64 64" aria-hidden="true">${shadow}<g ${stroke}><path d="M12 52L52 13" stroke="#a77245" stroke-width="7"/><path d="M22 30c8-20 26-25 40-14" fill="none" stroke="#7ad69c" stroke-width="6"/><path d="M22 30c9 11 19 14 28 11" fill="none" stroke="#a6ef9e" stroke-width="3"/><path d="M41 15l-2 15-8-7" fill="#c8f4a1"/><path d="M25 25l-8 2 5 8 8-3z" fill="#5c9d7d"/><path d="M22 44l-8 10M29 47l-3 9" ${stroke}/></g><path d="M54 10l2 4 4 2-4 2-2 4-2-4-4-2 4-2z" fill="#ffe47f"/><circle cx="15" cy="27" r="2.2" fill="#9cf3b4"/></svg>`,
     mirror_shield: `<svg viewBox="0 0 64 64" aria-hidden="true">${shadow}<g ${stroke}><path d="M32 6l20 8v19c0 13-10 21-20 26-10-5-20-13-20-26V14z" fill="#81d9de"/><path d="M32 12l14 6v15c0 9-7 15-14 19-7-4-14-10-14-19V18z" fill="#c4f2ee" opacity=".72"/><path d="M22 18l20 28M42 18L22 46" fill="none" stroke="#f6ffff" stroke-width="3"/><path d="M15 31l-4 1 4 2M49 31l4 1-4 2" fill="#ffe37f"/></g><path d="M23 25l3-3 3 3-3 3z" fill="#ffffff"/><circle cx="32" cy="39" r="2.5" fill="#ffd76a"/></svg>`
+  });
+
+  // v4.0 新武器图标
+  Object.assign(B.WEAPON_ICONS, {
+    lotus_arc: `<svg viewBox="0 0 64 64" aria-hidden="true">${shadow}<g ${stroke}><path d="M13 51C20 24 42 12 57 15" fill="none" stroke="#b9844e" stroke-width="6"/><path d="M13 51L56 16" stroke="#e8ffdc" stroke-width="2.5"/><path d="M32 44c-12-3-19-13-18-22 7 2 15 8 18 22z" fill="#ffd5e2"/><path d="M33 43c1-12 8-21 17-25 1 8-3 19-17 25z" fill="#8ae9c0"/><path d="M31 46c-5 4-12 4-16 1 4-4 10-5 16-1z" fill="#c9f69d"/></g><circle cx="39" cy="26" r="3" fill="#ffe78a"/><path d="M51 48l3 3M46 52l3 3" stroke="#a8f5d9" stroke-width="2.5" stroke-linecap="round"/></svg>`,
+    bamboo_repeater: `<svg viewBox="0 0 64 64" aria-hidden="true">${shadow}<g ${stroke}><path d="M14 24l34-9 7 12-34 15z" fill="#74d397"/><path d="M20 21v16M30 18v16M41 15v20" stroke="#d9ffb5" stroke-width="2.4"/><path d="M49 19l10-5-2 8-7 4z" fill="#e8ffb0"/><path d="M33 43l3 14M25 41l-4 10M43 42l5 11" stroke="#b9854b" stroke-width="3.5"/><path d="M27 38c0-8 5-14 12-16" fill="none" stroke="#a6f5a6" stroke-width="2.5"/></g><circle cx="52" cy="35" r="2.3" fill="#ffe27b"/></svg>`,
+    mycelium_mine: `<svg viewBox="0 0 64 64" aria-hidden="true">${shadow}<g ${stroke}><circle cx="32" cy="36" r="17" fill="#ba9be8"/><path d="M32 19v-8M23 22l-6-7M41 22l6-7M15 36h-6M49 36h6M20 47l-6 5M44 47l6 5M27 53l-3 6M37 53l3 6" stroke="#d6ffbb" stroke-width="3"/><circle cx="26" cy="33" r="4" fill="#6b4b9e"/><circle cx="38" cy="33" r="4" fill="#6b4b9e"/><path d="M25 43c4 3 10 3 14 0" fill="none" stroke="#4e326f" stroke-width="2.5"/></g><circle cx="17" cy="16" r="2.2" fill="#ffe27a"/></svg>`,
+    amber_cocoon: `<svg viewBox="0 0 64 64" aria-hidden="true">${shadow}<g ${stroke}><path d="M32 6c13 0 21 10 21 24 0 16-9 28-21 28S11 46 11 30C11 16 19 6 32 6z" fill="#e9aa48"/><path d="M23 17c7-4 15-3 20 2" fill="none" stroke="#ffe8a4" stroke-width="3"/><path d="M25 27c4-5 10-5 14 0v14c-4 5-10 5-14 0z" fill="#8a5b2e" opacity=".75"/><circle cx="27" cy="32" r="1.8" fill="#ffe590"/><circle cx="37" cy="32" r="1.8" fill="#ffe590"/><path d="M32 25v-7M26 27l-6-6M38 27l6-6" stroke="#a36c2e" stroke-width="2.5"/></g><path d="M51 12l2 4 4 2-4 2-2 4-2-4-4-2 4-2z" fill="#ffe27a"/></svg>`,
+    tumble_seed: `<svg viewBox="0 0 64 64" aria-hidden="true">${shadow}<g ${stroke}><circle cx="34" cy="36" r="16" fill="#c6e56e"/><path d="M26 31c2-9 10-14 19-11-1 7-7 13-19 11z" fill="#7bd599"/><path d="M20 40l-8 1M17 32l-6-3M49 46l7 3" stroke="#d4ffae" stroke-width="2.5"/><path d="M25 42c5 5 12 6 18 2M21 26c5-7 12-10 20-10" fill="none" stroke="#fdffd9" stroke-width="2.4"/></g><path d="M11 49l3 2M9 42l4 1" stroke="#a6f5d1" stroke-width="2.4" stroke-linecap="round"/><circle cx="51" cy="22" r="2" fill="#ffe27b"/></svg>`,
+    echo_shell: `<svg viewBox="0 0 64 64" aria-hidden="true">${shadow}<g ${stroke}><path d="M14 27c0-11 10-19 22-19 13 0 22 8 22 19 0 8-5 15-14 20l-4 12H22l-2-13c-4-5-6-11-6-19z" fill="#8fe3dc"/><path d="M22 28c0-8 7-14 15-14s14 5 14 14c0 7-5 12-14 16-8-4-15-9-15-16z" fill="#cdf5ea"/><path d="M30 30c0-4 4-8 8-8s6 3 6 8c0 4-3 7-8 9-4-2-6-5-6-9z" fill="#4aa6a4"/><path d="M8 19c-3 5-3 11 0 17M5 15c-5 8-5 19 0 27" fill="none" stroke="#ffe48a" stroke-width="2.3"/></g></svg>`,
+    golden_dew: `<svg viewBox="0 0 64 64" aria-hidden="true">${shadow}<g ${stroke}><path d="M15 27c0-7 6-11 15-11h11c7 0 11 5 11 11v16c0 5-4 8-10 8H25c-6 0-10-3-10-8z" fill="#e7bd53"/><path d="M51 32l11-9 2 7-12 8z" fill="#ffe58b"/><path d="M38 15c0-8 9-10 13-3l3 6c-7 3-13 2-16-3z" fill="#8fe39d"/><path d="M25 32c5-3 11-2 15 2" fill="none" stroke="#fff3b6" stroke-width="2.5"/></g><path d="M54 44c5 6 7 9 7 12a7 7 0 0 1-14 0c0-3 2-6 7-12z" fill="#9cecff" stroke="#061713" stroke-width="2"/><circle cx="17" cy="17" r="2" fill="#fff0a2"/></svg>`,
+    bronze_gong: `<svg viewBox="0 0 64 64" aria-hidden="true">${shadow}<g ${stroke}><path d="M13 12l10 4M51 12l-10 4" stroke="#a56d3d" stroke-width="6"/><path d="M17 17c0-5 6-8 15-8s15 3 15 8l5 28c-7 7-13 10-20 10s-13-3-20-10z" fill="#cfa25a"/><path d="M30 22c-4 0-7 4-7 10s3 12 9 12 9-6 9-12-3-10-9-10z" fill="#75502e"/><circle cx="32" cy="34" r="4" fill="#ffd36c"/><path d="M22 44c6 4 14 4 20 0" fill="none" stroke="#ffe6a2" stroke-width="2.4"/></g><path d="M50 24c5 5 5 14 0 19M55 19c8 8 8 21 0 29" fill="none" stroke="#ffe494" stroke-width="2.5"/><circle cx="10" cy="34" r="2.2" fill="#ffe494"/></svg>`
   });
 
   /* ---------------- 武器 ---------------- */
@@ -326,6 +368,54 @@ window.BUD = window.BUD || {};
       desc: '用镜棱短盾猛击身前的敌人；盾牌在武器栏中时，还能削弱敌方弹幕伤害。',
       dmg: 26, cd: 1.35, range: 150, crit: 6, knockback: 100, count: 1,
       sfx: 'hammer', rankHint: '盾击格挡'
+    },
+    {
+      id: 'lotus_arc', name: '莲丝弓', type: 'ranged', tag: '连丝·传导', color: '#8ee8ca',
+      desc: '莲丝箭命中后会把目标与附近的另一名敌人连在一起，一端受伤，另一端也逃不掉。',
+      dmg: 13, cd: 0.8, range: 520, crit: 5, knockback: 15, count: 1,
+      sfx: 'shoot_bow', rankHint: '连丝传导'
+    },
+    {
+      id: 'bamboo_repeater', name: '竹节速射筒', type: 'ranged', tag: '节拍·连射', color: '#b7ed82',
+      desc: '轻巧竹筒连发笋弹；每第 3 次开火会追加一簇穿透笋箭，越打越有节奏。',
+      dmg: 8, cd: 0.42, range: 460, crit: 2, knockback: 8, count: 1,
+      sfx: 'shoot_gun', rankHint: '三连节拍'
+    },
+    {
+      id: 'mycelium_mine', name: '孢丝地雷', type: 'ranged', tag: '陷阱·减速', color: '#c29ef0',
+      desc: '把一枚孢丝雷丢在敌人脚边，等它靠近才炸开；爆炸后的菌雾会拖慢整片敌群。',
+      dmg: 30, cd: 2.0, range: 380, crit: 4, knockback: 80, count: 1,
+      sfx: 'click', rankHint: '预判陷阱'
+    },
+    {
+      id: 'amber_cocoon', name: '琥珀封茧', type: 'ranged', tag: '封茧·易伤', color: '#ffd07a',
+      desc: '喷出一枚琥珀弹，把目标封在树脂里一瞬间；茧中的敌人更脆弱，破茧时碎片还会划伤周围。',
+      dmg: 14, cd: 1.7, range: 500, crit: 5, knockback: 0, count: 1,
+      sfx: 'shoot_gun', rankHint: '单体控制'
+    },
+    {
+      id: 'tumble_seed', name: '风滚籽', type: 'ranged', tag: '成长·穿透', color: '#cde66a',
+      desc: '沿直线滚出的孢籽，每穿过一个敌人就更大更痛；滚到尽头或撞上掩体时炸开。',
+      dmg: 18, cd: 1.3, range: 520, crit: 4, knockback: 35, count: 1,
+      sfx: 'shoot_bomb', rankHint: '滚动叠伤'
+    },
+    {
+      id: 'echo_shell', name: '回声贝', type: 'ranged', tag: '回声·延迟', color: '#8fe4de',
+      desc: '贝壳弹在目标身上留下回响，1.2 秒后同一处再次震响；回响不重复触发其它效果。',
+      dmg: 12, cd: 0.95, range: 500, crit: 4, knockback: 10, count: 1,
+      sfx: 'shoot_gun', rankHint: '延迟复现'
+    },
+    {
+      id: 'golden_dew', name: '金露喷壶', type: 'ranged', tag: '水雾·续航', color: '#ffe293',
+      desc: '朝敌人脚下泼出一团金露雾：雾会持续侵蚀并减速敌人，而你站在雾里会慢慢回复生命。',
+      dmg: 10, cd: 1.5, range: 310, crit: 0, knockback: 0, count: 1,
+      sfx: 'shoot_spray', rankHint: '区域续航'
+    },
+    {
+      id: 'bronze_gong', name: '铜钲螺', type: 'aura', tag: '音波·蓄韵', color: '#ffd582',
+      desc: '摇响铜钲螺，音波震伤周围敌人；每击杀 4 名敌人，下一声音波会变成更大的音爆。',
+      dmg: 8, cd: 1.6, range: 240, crit: 0, knockback: 90, count: 1,
+      sfx: 'bell', rankHint: '音韵爆发'
     }
   ];
 
@@ -637,7 +727,7 @@ window.BUD = window.BUD || {};
     { id: 'survival', name: '生存', stats: ['maxHp', 'armor', 'regen', 'dodge', 'lifesteal', 'speed'] },
     { id: 'utility', name: '功能', stats: ['pickup', 'harvest'] }
   ];
-  // v5 平衡（手机 v3.6.0 / 电脑 v4.1.0-preview1 共用同一组表值）：
+  // v5 平衡（手机 v3.5.0 / 电脑 v4.3.0-preview1 共用同一组表值）：
   // UPGRADE_STAT_BUDGETS 只限制升级卡的累计贡献；UPGRADE_STAT_CAPS 是所有来源加完后的最终面板硬上限。
   B.UPGRADE_STAT_BUDGETS = { damage: 80, attackSpeed: 80, crit: 30, critDmg: 100, armor: 24, dodge: 20, lifesteal: 8, regen: 5, range: 80, harvest: 50, maxHp: 80, speed: 30, pickup: 100 };
   B.UPGRADE_STAT_CAPS = { damage: 150, attackSpeed: 120, crit: 60, critDmg: 200, armor: 40, dodge: 30, lifesteal: 12, regen: 8, range: 120, harvest: 100, maxHp: 260, speed: 45, pickup: 240, luck: 60 };
@@ -1062,7 +1152,8 @@ window.BUD = window.BUD || {};
     ['W A S D / 方向键', '移动芽斗士，走位躲避虫群与孢子弹。'],
     ['空格 / Shift', '灵闪：向移动方向冲刺一小段，并在瞬间不会受伤。冷却 2.8 秒。'],
     ['P / Esc', '暂停或继续冒险。'],
-    ['鼠标左键', '在营地、灵光选择、补给站中挑选与购买。']
+    ['鼠标左键', '在营地、灵光选择、补给站中挑选与购买。'],
+    ['V', '冒险中切换 2D 俯视 / 3D 第一人称；3D 下点击画面锁定鼠标，移动鼠标转头，Esc 释放鼠标并暂停。']
   ];
 
   B.GUIDE_SECTIONS = [
@@ -1100,9 +1191,16 @@ window.BUD = window.BUD || {};
     },
     {
       icon: '兵', title: '武器与奇物', lines: [
-        '24 种武器涵盖速射、弹射、穿透、回旋、盾击、落雷、蜂群等；角色手持首把武器，同名同品质自动合成。',
+        '32 种武器涵盖速射、弹射、穿透、回旋、盾击、落雷、蜂群、莲丝、地雷、封茧与回声等；8 位芽斗士各有专属特性。',
         '61 件奇物分五套，同套 3 / 6 件触发共鸣；10 件双刃契约有红色代价，同名第 4 件起仅生效 50%。商店点击共鸣可「祈愿」指定套系。',
         '回生火种、荆棘王甲另有特殊效果；HUD 的「册」可随时查看本局构筑，冒险图鉴可查看全部资料。'
+      ]
+    },
+    {
+      icon: '视', title: '第一人称视角', lines: [
+        '冒险中按 V 可在原版 2D 俯视与 3D 第一人称之间切换，自动瞄准、自动攻击与所有数值规则保持不变。',
+        '3D 中 WASD 相对镜头方向移动；点击画面锁定鼠标后可转头观察，Esc 退出鼠标锁定并暂停；点「继续冒险」重新锁定。',
+        '3D 首期只支持冒险模式，三垣守卫保持 2D；若设备不支持 WebGL 或切换失败，会自动留在 2D。'
       ]
     }
   ];

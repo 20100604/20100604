@@ -385,7 +385,8 @@
           const m = B.STAT_META[k];
           return `<span class="trait-chip ${v < 0 ? 'neg' : ''}">${m.name} ${v > 0 ? '+' : ''}${v}${m.unit}</span>`;
         }).join('');
-        return `<button type="button" class="char-card" data-char="${ch.id}" aria-pressed="false"
+        const traitHtml = ch.trait ? `<span class="char-trait"><i>角色特性 · ${ch.trait.name}</i>${ch.trait.desc}</span>` : '';
+        return `<button type="button" class="char-card" data-char="${ch.id}" aria-pressed="false" title="${ch.blurb}"
           style="--accent:${ch.palette.accent};--c-body:${ch.palette.body};--c-dark:${ch.palette.dark};--c-light:${ch.palette.light}">
           <span class="char-glow"></span>
           <span class="char-top"><span class="char-badge">${ch.badge}</span><span class="char-index">0${i + 1}</span></span>
@@ -394,6 +395,7 @@
           <span class="char-blurb">${ch.blurb}</span>
           <span class="char-traits">${chips}</span>
           <span class="char-style"><i>战斗风格</i>${ch.style}</span>
+          ${traitHtml}
           <span class="char-weapon">
             <span class="char-weapon-label">初始武器</span>
             <span class="char-weapon-icon">${iconOfWeapon(ch.weapon)}</span>

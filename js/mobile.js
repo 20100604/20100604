@@ -542,6 +542,8 @@
       this.screen.classList.toggle('hidden', !kind);
       this.screen.dataset.kind = kind || 'battle';
       if (kind) {
+        // 重绘不重置横向选择行的滚动位置：否则滑到第 6 位角色点选后，会被弹回最左侧、看不到刚选的角色。
+        const pickScroll = kind === 'setup' ? [...this.screen.querySelectorAll('.m-pick-row')].map(e => e.scrollLeft) : null;
         if (kind === 'home') this.screen.innerHTML = this.htmlHome();
         else if (kind === 'setup') this.screen.innerHTML = this.htmlSetup();
         else if (kind === 'shop') this.screen.innerHTML = this.htmlShop();
@@ -549,6 +551,7 @@
         else if (kind === 'levelup') this.screen.innerHTML = this.htmlLevelup();
         else if (kind === 'paused') this.screen.innerHTML = this.htmlPaused();
         else if (kind === 'end') this.screen.innerHTML = this.htmlEnd();
+        if (pickScroll) this.screen.querySelectorAll('.m-pick-row').forEach((row, i) => { if (pickScroll[i]) row.scrollLeft = pickScroll[i]; });
         this.screen.scrollTop = 0;
       }
       const inBattle = state === 'wave' || state === 'waveend';
@@ -617,17 +620,29 @@
       const best = m.bestWave || 0, wins = m.wins || 0, guardBest = m.guardBestWave || 0;
       const install = this.installPrompt ? `<button class="m-pill" data-mact="install">＋ 安装到主屏幕</button>` : '';
       const hero = B.CHAR_BY_ID[m.lastChar] || B.CHAR_BY_ID[this.app.homeHeroId] || B.CHARACTERS[0];
+      const weapon = B.WEAPON_BY_ID[hero.weapon];
+      const traitName = hero.trait ? hero.trait.name : (hero.badge || '芽斗士');
+      const soundLabel = m.sound === false ? '♪ 关' : '♪ 开';
       return `<section class="m-page m-home">
+        <header class="m-home-top">
+          <div class="m-home-mark"><span class="m-home-seal">芽</span><div><b>芽斗士：萤野狂潮</b><small>BUD KNIGHTS · GLOWFIELD HORDE</small></div></div>
+          <div class="m-home-top-right"><span class="m-home-ver">v${B.VERSION}</span><button class="m-pill m-home-sound" type="button" data-mact="pauseSound" aria-label="切换声音">${soundLabel}</button></div>
+        </header>
         <div class="m-home-copy">
-          <span class="m-kicker">萤野狂潮</span>
-          <div class="m-home-brand"><div class="m-home-hero">${B.avatarSvg(hero)}</div><div class="m-home-title"><h1>芽斗士</h1><p>${this.orientationPref() === 'portrait' ? '竖屏触控' : '横屏触控'} · 自动战斗 · 双指走位</p></div></div>
-          <div class="m-home-stats"><span>冒险最佳 <b>${best}</b>/20 波</span><span>凯旋 <b>${wins}</b></span><span>守卫最佳 <b>${guardBest}</b>/15 波</span></div>
+          <div class="m-home-brand"><div class="m-home-hero">${B.avatarSvg(hero)}</div><div class="m-home-title"><span class="m-kicker">萤野狂潮</span><h1>芽斗士</h1><p>${this.orientationPref() === 'portrait' ? '竖屏触控' : '横屏触控'} · 8 位芽斗士 · 32 把武器</p></div></div>
+          <div class="m-home-feature"><span class="m-home-feature-kicker">上次同行的芽斗士 · ${esc(hero.name)}</span><b>${esc(hero.title || hero.badge || '')}</b><small>${esc(traitName)}${weapon ? ' · 初始武器 ' + esc(weapon.name) : ''}</small></div>
+          <div class="m-home-stats">
+            <span><small>冒险最佳</small><b>${best}<i>/20 波</i></b></span>
+            <span><small>凯旋</small><b>${wins}<i>次</i></b></span>
+            <span><small>守卫最佳</small><b>${guardBest}<i>/15 波</i></b></span>
+          </div>
         </div>
         <div class="m-home-actions">
-          <button class="m-btn primary m-big" data-mact="start"><span>开始冒险</span><small>踏入萤野 · 20 波</small></button>
-          <button class="m-btn m-big" data-mact="guard"><span>守卫灵种</span><small>三垣守卫 · 15 波</small></button>
-          <div class="m-home-links"><button class="m-pill" data-mact="guide">玩法指南</button>${install}<button class="m-pill" data-mact="fullscreen">${this.isFullscreen() ? '退出全屏' : '全屏模式'}</button><button class="m-pill" data-mact="orientationToggle">方向：${this.orientationPref() === 'portrait' ? '竖屏' : '横屏'}</button><button class="m-pill" data-mact="pauseSound">${m.sound === false ? '声音：关' : '声音：开'}</button></div>
+          <button class="m-btn primary m-big m-home-start" data-mact="start"><span>开始冒险</span><small>选择芽斗士 · 踏入萤野 · 20 波</small></button>
+          <button class="m-btn m-big m-home-guard" data-mact="guard"><span>守卫灵种</span><small>三垣守卫 · 15 波攻城战</small></button>
+          <div class="m-home-links"><button class="m-pill" data-mact="guide">玩法指南</button><button class="m-pill" data-mact="fullscreen">${this.isFullscreen() ? '退出全屏' : '全屏模式'}</button><button class="m-pill" data-mact="orientationToggle">方向：${this.orientationPref() === 'portrait' ? '竖屏' : '横屏'}</button>${install}</div>
         </div>
+        <div class="m-home-foot">自动瞄准自动攻击 · 双手只需移动与灵闪 · 离线可玩</div>
       </section>`;
     }
 
@@ -639,7 +654,8 @@
       const chars = B.CHARACTERS.map(c => `<button class="m-pick m-char ${c.id === ch.id ? 'on' : ''}" type="button" data-mact="char" data-id="${c.id}"><span class="m-char-art">${B.avatarSvg(c)}</span><span class="m-char-info"><b>${esc(c.name)}<em>${esc(c.title || c.badge || '')}</em></b><span class="m-char-stats">${statsHtml(c.stats)}</span></span></button>`).join('');
       const diffs = B.DIFFICULTIES.map(d => `<button class="m-pick ${d.id === diff.id ? 'on' : ''}" type="button" data-mact="diff" data-id="${d.id}"><b>${esc(d.name)}</b><small>${esc(d.tag || '')}</small></button>`).join('');
       const maps = guard ? '' : `<section class="m-setup-group"><label>世界</label><div class="m-pick-row">${B.MAP_IDS.map(id => { const b = B.BIOMES[id]; return `<button class="m-pick ${id === app.selectedMap ? 'on' : ''}" type="button" data-mact="map" data-id="${id}"><b>${esc(b.name)}</b><small>${esc((b.subtitle || '').split(' · ')[0])}</small></button>`; }).join('')}</div></section>`;
-      const hint = guard ? '守卫整备：进入后先布置防线与防护塔，再迎击敌潮。' : `${ch.style || ''} ${diff.desc || ''}`;
+      const traitText = ch.trait ? `角色特性 · ${ch.trait.name}：${ch.trait.desc}` : '';
+      const hint = (guard ? '守卫整备：进入后先布置防线与防护塔，再迎击敌潮。' : `${ch.style || ''} ${diff.desc || ''}`) + (traitText ? ` ${traitText}` : '');
       return `<section class="m-page m-setup">
         <header class="m-bar"><button class="m-back" type="button" data-mact="back">‹ 返回</button><div><span class="m-kicker">${guard ? '三垣守卫 · 整备准备' : '准备出发'}</span><b>${guard ? '守卫灵种' : '踏入萤野'}</b></div><span class="m-note">${guard ? (this.orientationPref() === 'portrait' ? '竖屏触控' : '横屏触控') : '20 波 · 最长 90 秒'}</span></header>
         <div class="m-setup-body">

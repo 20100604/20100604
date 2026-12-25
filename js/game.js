@@ -78,6 +78,9 @@
       this.eProjectiles = [];
       this.pickups = [];
       this.zones = [];
+      this.tethers = [];
+      this.mines = [];
+      this.echoQueue = [];
       this.hazards = [];
       this.guardGems = [];
       this.obstacles = [];
@@ -208,6 +211,12 @@
       if (this.touchMove) { x += this.touchMove.x; y += this.touchMove.y; }
       let len = Math.hypot(x, y);
       if (len > 1) { x /= len; y /= len; len = 1; }
+      if (len > 0 && this.view3d && this.view3d.active) {
+        const yaw = this.view3d.yaw || 0;
+        const c = Math.cos(yaw), s = Math.sin(yaw);
+        const rx = x * c - y * s, ry = x * s + y * c;
+        x = rx; y = ry;
+      }
       return { x, y, len };
     }
 
@@ -218,8 +227,12 @@
       const mv = this.getMoveInput();
       let dx = mv.x, dy = mv.y;
       if (mv.len === 0) {
-        dx = p.lastMoveX; dy = p.lastMoveY;
-        if (!dx && !dy) { dx = Math.cos(p.facing); dy = Math.sin(p.facing); }
+        if (this.view3d && this.view3d.active) {
+          dx = Math.sin(this.view3d.yaw || 0); dy = -Math.cos(this.view3d.yaw || 0);
+        } else {
+          dx = p.lastMoveX; dy = p.lastMoveY;
+          if (!dx && !dy) { dx = Math.cos(p.facing); dy = Math.sin(p.facing); }
+        }
       }
       p.dashX = dx; p.dashY = dy;
       p.dashTime = 0.19;
@@ -351,6 +364,7 @@
         gold: 12, hp: 1, maxHp: 1, stats: {},
         statBonus: {}, items: [], inventory: [],
         wave: 1, waveTime: 0, waveDuration: B.waveDuration(1),
+        traitCd: 0, resonance: 0, summons: [], summonCd: 0.8,
         waveKills: 0, totalKills: 0,
         waveGold: 0, totalGold: 0, waveXp: 0, totalXp: 0,
         goldRemainder: 0,
@@ -474,6 +488,9 @@
       this.eProjectiles = [];
       this.pickups = [];
       this.zones = [];
+      this.tethers = [];
+      this.mines = [];
+      this.echoQueue = [];
       this.hazards = [];
       this.fx = [];
       this.floatTexts = [];
@@ -483,6 +500,9 @@
       this.hurtFlash = 0;
       this.hitStop = 0; this.hitStopCd = 0;
       this.worldTime = 0;
+      run.summons = [];
+      run.summonCd = 0.8;
+      run.traitCd = Math.max(0, run.traitCd || 0);
       run.inventory.forEach((w, i) => {
         w.cd = 0.15 + Math.random() * 0.22;
         w.flash = 0;
@@ -1778,7 +1798,8 @@
       const dt = Math.min(0.05, Math.max(0, (now - this.lastFrame) / 1000));
       this.lastFrame = now;
       this.update(dt);
-      this.render();
+      if (this.view3d && this.view3d.active) this.view3d.render();
+      else this.render();
       requestAnimationFrame(this.loopBound);
     }
 
@@ -1819,6 +1840,8 @@
       this.updateObstacles(dt);
       this.updatePlayer(dt);
       if (this.state !== 'wave') return;
+      this.updateWaveExtras(dt);
+      if (this.state !== 'wave') return;
       this.updateSpawning(dt);
       if (this.state !== 'wave') return;
       this.updateOrbitWeapons(dt);
@@ -1855,6 +1878,7 @@
       const run = this.run, p = run.player;
       run.invuln = Math.max(0, run.invuln - dt);
       run.dashCd = Math.max(0, run.dashCd - dt);
+      run.traitCd = Math.max(0, (run.traitCd || 0) - dt);
       p.aimTime = Math.max(0, p.aimTime - dt);
       p.hitFlash = Math.max(0, p.hitFlash - dt * 4);
       if (run.stats.regen > 0) {
@@ -2566,6 +2590,105 @@
           pr.vy = Math.sin(a) * 720;
           pr.outTime = Math.min(0.34, Math.max(0.22, range / 720 * 0.68));
         }
+      } else if (def.id === 'lotus_arc') {
+        this.spawnProjectile({
+          x: ox, y: oy, angle, speed: 1250, radius: 7, damage: dmgBase,
+          critChance, critMult, pierce: 0, knockback: kb, color: def.color,
+          kind: 'lotus_arrow', life: range / 1250 + 0.16, weaponId: def.id,
+          tether: true, linkRange: tier >= 3 ? 220 : 170, linkTime: 2.2,
+          linkRate: tier >= 3 ? 0.30 : 0.20, linkCount: tier >= 3 ? 2 : 1
+        });
+      } else if (def.id === 'bamboo_repeater') {
+        w.charge = (w.charge || 0) + 1;
+        const volley = w.charge >= 3;
+        if (volley) w.charge = 0;
+        this.spawnProjectile({
+          x: ox, y: oy, angle, speed: 1120, radius: 5, damage: dmgBase,
+          critChance, critMult, pierce: 1, knockback: kb, color: def.color,
+          kind: 'bamboo', life: range / 1120 + 0.14, weaponId: def.id
+        });
+        if (volley) {
+          const extra = tier >= 3 ? 4 : 3;
+          for (let i = 0; i < extra; i++) {
+            const a = angle + (i - (extra - 1) / 2) * 0.14;
+            const isCenter = i === Math.floor(extra / 2);
+            this.spawnProjectile({
+              x: ox, y: oy, angle: a, speed: 1180, radius: 5,
+              damage: dmgBase * (tier >= 3 && isCenter ? 1.1 : 0.65),
+              critChance, critMult, pierce: 1, knockback: kb * 0.8, color: def.color,
+              kind: 'bamboo_volley', life: range / 1180 + 0.14, weaponId: def.id
+            });
+          }
+          this.addFxRing(ox, oy, 6, 34, 0.2, '#d8ff9d');
+        }
+      } else if (def.id === 'mycelium_mine') {
+        const mx = clamp(target.x + rand(-14, 14), ARENA.x + 24, ARENA.x + ARENA.w - 24);
+        const my = clamp(target.y + rand(-14, 14), ARENA.y + 24, ARENA.y + ARENA.h - 24);
+        if (this.mines.length >= 3) this.mines.shift();
+        this.mines.push({
+          x: mx, y: my, arm: 0.8, life: 4.2, r: 70, splash: tier >= 3 ? 110 : 90,
+          damage: dmgBase, color: def.color, weaponId: def.id, knockback: kb, tier, seed: Math.random() * 10
+        });
+        this.addFxRing(mx, my, 6, 30, 0.28, def.color);
+      } else if (def.id === 'amber_cocoon') {
+        this.spawnProjectile({
+          x: ox, y: oy, angle, speed: 1020, radius: 9, damage: dmgBase,
+          critChance, critMult, pierce: 0, knockback: 0, color: def.color,
+          kind: 'amber', life: range / 1020 + 0.2, weaponId: def.id,
+          shellTime: tier >= 3 ? 1.5 : 1.0, shellBossTime: tier >= 3 ? 0.5 : 0.35,
+          shellVuln: tier >= 3 ? 1.2 : 1.15,
+          shellRadius: tier >= 3 ? 90 : 70
+        });
+      } else if (def.id === 'tumble_seed') {
+        this.spawnProjectile({
+          x: ox, y: oy, angle, speed: 720, radius: 11, damage: dmgBase,
+          critChance, critMult, pierce: 99, knockback: kb, color: def.color,
+          kind: 'tumble', life: range / 620 + 0.55, weaponId: def.id,
+          baseDamage: dmgBase, splash: tier >= 3 ? 120 : 90, maxRange: range,
+          maxStacks: tier >= 3 ? 8 : 5, stacks: 0, splashRate: tier >= 3 ? 0.8 : 0.6
+        });
+      } else if (def.id === 'echo_shell') {
+        this.spawnProjectile({
+          x: ox, y: oy, angle, speed: 1280, radius: 7, damage: dmgBase,
+          critChance, critMult, pierce: 0, knockback: kb, color: def.color,
+          kind: 'echo_shell', life: range / 1280 + 0.16, weaponId: def.id,
+          echoRadius: tier >= 3 ? 110 : 80, echoRate: tier >= 3 ? 0.55 : 0.40
+        });
+      } else if (def.id === 'golden_dew') {
+        const tx = clamp(target.x + rand(-14, 14), ARENA.x + 20, ARENA.x + ARENA.w - 20);
+        const ty = clamp(target.y + rand(-14, 14), ARENA.y + 20, ARENA.y + ARENA.h - 20);
+        this.spawnProjectile({
+          x: p.x, y: p.y, sx: p.x, sy: p.y, tx, ty, t: 0,
+          dur: Math.hypot(tx - p.x, ty - p.y) / 560 + 0.2, arcH: 86,
+          radius: 10, damage: dmgBase, critChance, critMult, splash: 0, knockback: 0,
+          color: def.color, kind: 'lob', effect: 'dew', weaponId: def.id,
+          cloudRadius: tier >= 3 ? 160 : 130, cloudTime: tier >= 3 ? 4 : 3,
+          cloudDps: dmgBase * 0.6, cloudHeal: tier >= 3 ? 2.5 : 1.5
+        });
+      } else if (def.id === 'bronze_gong') {
+        const threshold = tier >= 3 ? 3 : 4;
+        const mega = (run.resonance || 0) >= threshold;
+        if (mega) run.resonance -= threshold;
+        const radius = range * (mega ? (tier >= 3 ? 1.8 : 1.5) : 1);
+        const mult = mega ? (tier >= 3 ? 2.6 : 2.2) : 1;
+        this.fx.push({ type: 'aura', x: p.x, y: p.y, r: radius, life: 0.45, maxLife: 0.45, color: def.color });
+        this.addFxRing(p.x, p.y, 14, radius, mega ? 0.5 : 0.36, mega ? '#fff0a5' : def.color);
+        this.addBurst(p.x, p.y, mega ? 18 : 6, def.color, mega ? 190 : 110);
+        this.shake = Math.max(this.shake, mega ? 8 : 2.2);
+        B.audio.sfx('bell');
+        if (mega) {
+          this.addFloatText(p.x, p.y - 44, '铜钲 · 大音爆', '#ffe38b', 24);
+        }
+        for (const e of this.enemies.slice()) {
+          if (e.dead || e.spawnT > 0) continue;
+          const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy) || 1;
+          if (d > radius + e.r) continue;
+          this.hitEnemy(e, dmgBase * mult, {
+            critChance, critMult, knockback: kb * (mega ? 1.8 : 1), dirx: dx / d, diry: dy / d, source: def.id
+          });
+          if (mega && !e.dead) e.stun = Math.max(e.stun || 0, e.boss ? 0.15 : 0.4);
+          if (this.state !== 'wave') return;
+        }
       } else if (def.type === 'melee') {
         this.doMelee(def, w, target, range, dmgBase, critChance, critMult, angle);
       }
@@ -2749,6 +2872,25 @@
         const z = this.zones[zi];
         z.life -= dt;
         z.tick -= dt;
+        if (z.type === 'dew' || z.type === 'lotus' || z.type === 'mire') {
+          const player = this.run.player;
+          if (z.heal && Math.hypot(player.x - z.x, player.y - z.y) <= z.r) this.healPlayer(z.heal * dt, true);
+          for (const e of this.enemies) {
+            if (e.dead || e.spawnT > 0) continue;
+            if (Math.hypot(e.x - z.x, e.y - z.y) > z.r * 0.86 + e.r * 0.3) continue;
+            e.slowTime = Math.max(e.slowTime || 0, 0.32);
+            e.slowFactor = Math.min(e.slowFactor || 1, z.type === 'lotus' ? 0.80 : (z.type === 'mire' ? 0.70 : 0.85));
+          }
+          if ((z.type === 'dew' || (z.type === 'mire' && z.dps > 0)) && z.tick <= 0) {
+            z.tick += 0.5;
+            for (const e of this.enemies.slice()) {
+              if (e.dead || e.spawnT > 0) continue;
+              if (Math.hypot(e.x - z.x, e.y - z.y) > z.r * 0.86 + e.r * 0.3) continue;
+              this.hitEnemy(e, z.dps * 0.5, { noCrit: true, noLifesteal: true, mechanicDerived: true, source: z.type === 'dew' ? 'golden_dew' : 'mycelium_mine', silent: true });
+              if (this.state !== 'wave') return;
+            }
+          }
+        }
         if (z.type === 'toxin' && z.tick <= 0) {
           z.tick += 0.42;
           for (const e of this.enemies) {
@@ -2774,6 +2916,114 @@
           }
         }
         if (z.life <= 0) this.zones.splice(zi, 1);
+      }
+    }
+
+    /* ---------------- v4 新武器 / 角色特性的额外状态 ---------------- */
+    updateWaveExtras(dt) {
+      this.updateSummons(dt);
+      this.updateMines(dt);
+      // 莲丝：目标死亡、离开或时间耗尽就断开。
+      for (let i = this.tethers.length - 1; i >= 0; i--) {
+        const t = this.tethers[i];
+        t.time -= dt;
+        const a = this.enemies.find(e => e.uid === t.a && !e.dead);
+        const b = this.enemies.find(e => e.uid === t.b && !e.dead);
+        if (a && b && t.rate >= 0.3) {
+          for (const e of [a, b]) { e.slowTime = Math.max(e.slowTime || 0, 0.32); e.slowFactor = Math.min(e.slowFactor || 1, 0.85); }
+        }
+        if (t.time <= 0 || !a || !b) this.tethers.splice(i, 1);
+      }
+      // 回声贝：在世界时间 1.2 秒后结算；暂停 / 商店不推进世界时间，所以不会丢伤害。
+      for (let i = this.echoQueue.length - 1; i >= 0; i--) {
+        const q = this.echoQueue[i];
+        if (this.worldTime < q.at) continue;
+        this.echoQueue.splice(i, 1);
+        const target = this.enemies.find(e => e.uid === q.uid && !e.dead);
+        const x = target ? target.x : q.x, y = target ? target.y : q.y;
+        for (const e of this.enemies.slice()) {
+          if (e.dead || e.spawnT > 0) continue;
+          if (Math.hypot(e.x - x, e.y - y) > q.r + e.r * 0.4) continue;
+          this.hitEnemy(e, q.damage * (e.boss ? 0.7 : 1), {
+            mechanicDerived: true, noCrit: true, noLifesteal: true, source: 'echo_shell'
+          });
+          if (this.state !== 'wave') return;
+        }
+        this.addFxRing(x, y, 10, q.r, 0.36, q.color || '#8fe4de');
+        this.addBurst(x, y, 6, q.color || '#8fe4de', 90);
+      }
+    }
+
+    updateSummons(dt) {
+      const run = this.run;
+      if (!run) return;
+      if (!run.summons) run.summons = [];
+      for (let i = run.summons.length - 1; i >= 0; i--) {
+        if (run.summons[i].life <= 0) run.summons.splice(i, 1);
+      }
+      const trait = run.character.trait;
+      if (!trait || trait.id !== 'summon') { run.summons.length = 0; return; }
+      const p = run.player;
+      run.summonCd = Math.max(0, (run.summonCd || 0) - dt);
+      if (run.summonCd <= 0 && run.summons.length < 2) {
+        const side = run.summons.length ? 1 : -1;
+        const x = clamp(p.x + side * (104 + run.summons.length * 18), ARENA.x + 24, ARENA.x + ARENA.w - 24);
+        const y = clamp(p.y + 46, ARENA.y + 24, ARENA.y + ARENA.h - 24);
+        run.summons.push({ x, y, life: 10, maxLife: 10, cd: 0.55, phase: Math.random() * TAU });
+        run.summonCd = 14;
+        this.addFxRing(x, y, 8, 44, 0.34, '#c8f58a');
+        B.audio.sfx('levelup');
+      }
+      for (const s of run.summons) {
+        s.life -= dt; s.cd -= dt; s.phase += dt;
+        const dx = p.x - s.x, dy = p.y - s.y, d = Math.hypot(dx, dy) || 1;
+        if (d > 150) { s.x += dx / d * 90 * dt; s.y += dy / d * 90 * dt; }
+        if (s.cd > 0) continue;
+        const target = this.nearestEnemy(s.x, s.y, 420, null, false);
+        if (!target) continue;
+        s.cd = 1.4;
+        const angle = Math.atan2(target.y - s.y, target.x - s.x);
+        s.angle = angle;
+        this.spawnProjectile({
+          x: s.x, y: s.y, angle, speed: 1100, radius: 5,
+          damage: Math.max(4, (run.lastAttackBase || 8) * 0.8),
+          critChance: 0, critMult: 1.5, pierce: 1, knockback: 8,
+          color: '#c8f58a', kind: 'bamboo', life: 420 / 1100 + 0.16,
+          weaponId: 'trait_bamboo', mechanicDerived: true
+        });
+      }
+    }
+
+    updateMines(dt) {
+      for (let i = this.mines.length - 1; i >= 0; i--) {
+        const m = this.mines[i];
+        m.arm -= dt; m.life -= dt;
+        if (m.arm <= 0) {
+          let triggered = null;
+          for (const e of this.enemies) {
+            if (e.dead || e.spawnT > 0) continue;
+            if (Math.hypot(e.x - m.x, e.y - m.y) <= m.r + e.r * 0.35) { triggered = e; break; }
+          }
+          if (triggered) {
+            this.explodeArea(m.x, m.y, m.splash, m.damage, {
+              color: m.color, weaponId: m.weaponId, knockback: m.knockback, mechanicDerived: true
+            });
+            this.zones.push({
+              type: 'mire', x: m.x, y: m.y, r: m.tier >= 3 ? 90 : 70,
+              life: m.tier >= 3 ? 3 : 2, maxLife: m.tier >= 3 ? 3 : 2,
+              tick: 0.15, dps: m.tier >= 3 ? m.damage * 0.35 : 0,
+              heal: 0, slowFactor: 0.7, color: '#c3a4ea', seed: Math.random() * 10
+            });
+            this.addFxRing(m.x, m.y, 12, m.splash, 0.42, m.color);
+            this.addBurst(m.x, m.y, 8, m.color, 160);
+            this.shake = Math.max(this.shake, 3.5);
+            B.audio.sfx('explode');
+            this.mines.splice(i, 1);
+            if (this.state !== 'wave') return;
+            continue;
+          }
+        }
+        if (m.life <= 0) this.mines.splice(i, 1);
       }
     }
 
@@ -2849,15 +3099,34 @@
               this.particles.push({ x: pr.x, y: pr.y, vx: rand(-10, 10), vy: rand(-10, 10), life: 0.22, maxLife: 0.22, size: rand(1.4, 3), color: pr.color, drag: 2 });
             }
           }
-          if (pr.x < ARENA.x - 60 || pr.x > ARENA.x + ARENA.w + 60 || pr.y < ARENA.y - 60 || pr.y > ARENA.y + ARENA.h + 60) pr.dead = true;
+          if (pr.x < ARENA.x - 60 || pr.x > ARENA.x + ARENA.w + 60 || pr.y < ARENA.y - 60 || pr.y > ARENA.y + ARENA.h + 60) {
+            if (pr.kind === 'tumble') {
+              this.explodeArea(pr.x, pr.y, pr.splash || 90, pr.damage * (pr.splashRate || 0.6), {
+                color: pr.color, weaponId: pr.weaponId, mechanicDerived: true, noCrit: true, noLifesteal: true
+              });
+            }
+            pr.dead = true;
+          }
           const hitCover = !pr.dead && pr.fresh <= 0 ? this.projectileHitsCover(pr) : null;
           if (hitCover) {
             this.addBurst(pr.x, pr.y, 3, pr.color || '#e8fff5', 90);
             this.fx.push({ type: 'ring', x: pr.x, y: pr.y, r0: 4, r1: 22, life: 0.18, maxLife: 0.18, color: pr.color || '#e8fff5' });
             this.damageObstacle(hitCover, Math.max(0.6, pr.damage * 0.28), '你');
+            if (pr.kind === 'tumble') {
+              this.explodeArea(pr.x, pr.y, pr.splash || 90, pr.damage * (pr.splashRate || 0.6), {
+                color: pr.color, weaponId: pr.weaponId, mechanicDerived: true, noCrit: true, noLifesteal: true
+              });
+            }
             pr.dead = true;
           }
           if (!pr.dead) this.checkProjectileHits(pr);
+          if (!pr.dead && pr.kind === 'tumble' && pr.travel >= (pr.maxRange || 520)) {
+            this.explodeArea(pr.x, pr.y, pr.splash || 90, pr.damage * (pr.splashRate || 0.6), {
+              color: pr.color, weaponId: pr.weaponId, mechanicDerived: true, noCrit: true, noLifesteal: true
+            });
+            this.addFxRing(pr.x, pr.y, 8, pr.splash || 90, 0.34, '#d8f08b');
+            pr.dead = true;
+          }
           if (pr.life <= 0 && !pr.dead) {
             if (pr.kind === 'fireball') {
               this.explodeArea(pr.x, pr.y, pr.splash, pr.damage, {
@@ -2909,6 +3178,47 @@
       };
       if (pr.mechanicDerived) { hitOpts.mechanicDerived = true; hitOpts.noCrit = true; hitOpts.noLifesteal = true; }
       this.hitEnemy(e, hitDamage, hitOpts);
+      if (pr.kind === 'lotus_arrow' && !e.dead) {
+        const linked = [];
+        for (const other of this.enemies) {
+          if (other.dead || other.spawnT > 0 || other.uid === e.uid) continue;
+          const d = Math.hypot(other.x - e.x, other.y - e.y);
+          if (d <= (pr.linkRange || 170) + other.r * 0.4) linked.push({ other, d });
+        }
+        linked.sort((a, b) => a.d - b.d);
+        for (const { other } of linked.slice(0, pr.linkCount || 1)) {
+          this.tethers.push({ a: e.uid, b: other.uid, time: pr.linkTime || 2.2, rate: pr.linkRate || 0.2, color: pr.color || '#8ee8ca' });
+          this.addFxRing(other.x, other.y, 6, 26, 0.26, '#d8fff3');
+        }
+        while (this.tethers.length > 2) this.tethers.shift();
+        if (linked.length) this.addFxRing(e.x, e.y, 6, 28, 0.28, '#c8f6e2');
+      }
+      if (pr.kind === 'amber' && !e.dead) {
+        e.shellTime = Math.max(e.shellTime || 0, e.boss ? (pr.shellBossTime || 0.35) : (pr.shellTime || 1.0));
+        e.shellVuln = pr.shellVuln || 1.15;
+        e.shellRadius = pr.shellRadius || 70;
+        e.shellBase = pr.shellBase || pr.damage || hitDamage;
+        this.addFxRing(e.x, e.y, 10, 34, 0.28, '#ffd27c');
+        this.addFloatText(e.x, e.y - e.r - 20, '琥珀封茧', '#ffe49a', 16);
+      }
+      if (pr.kind === 'echo_shell' && !pr.echoQueued) {
+        pr.echoQueued = true;
+        this.echoQueue.push({
+          uid: e.uid, x: e.x, y: e.y, r: pr.echoRadius || 80,
+          damage: pr.damage * (pr.echoRate || 0.40), at: this.worldTime + 1.2,
+          color: pr.color || '#8fe4de'
+        });
+        this.addFxRing(e.x, e.y, 6, 26, 0.24, '#b9fff5');
+      }
+      if (pr.kind === 'tumble') {
+        pr.stacks = Math.min(pr.maxStacks || 5, (pr.stacks || 0) + 1);
+        pr.damage = pr.baseDamage * (1 + pr.stacks * 0.12);
+        pr.radius = 11 + pr.stacks * 0.8;
+        pr.speedCur *= 0.96; pr.vx *= 0.96; pr.vy *= 0.96;
+        pr.hitSet.add(e.uid);
+        if (pr.stacks % 2 === 0) this.addFloatText(e.x, e.y - e.r - 10, `风滚 ×${pr.stacks}`, '#e4f79c', 16);
+        return;
+      }
       if (pr.cloudBurst && !pr.cloudBurstDone && (e.elite || e.boss)) {
         pr.cloudBurstDone = true;
         this.explodeArea(e.x, e.y, 90, (pr.cloudBase || pr.damage) * 0.8, { color: '#b8efff', weaponId: 'cloudpiercer', mechanicDerived: true, knockback: 50 });
@@ -3026,6 +3336,16 @@
         this.fx.push({ type: 'snare', x, y, r: rootR, life: 0.72, maxLife: 0.72, color: '#a9ed85', seed: Math.random() * 10 });
         this.addFxRing(x, y, 14, rootR, 0.42, '#baf07c');
         this.addBurst(x, y, 10, '#baf07c', 150);
+      } else if (pr.effect === 'dew') {
+        this.zones.push({
+          type: 'dew', x, y, r: pr.cloudRadius || 130, life: pr.cloudTime || 3,
+          maxLife: pr.cloudTime || 3, dps: pr.cloudDps || 6, tick: 0.15,
+          heal: pr.cloudHeal || 1.5, slowFactor: 0.85, color: '#ffe293',
+          seed: Math.random() * 10
+        });
+        this.addFxRing(x, y, 16, pr.cloudRadius || 130, 0.5, '#ffe9a8');
+        this.addBurst(x, y, 8, '#ffe9a8', 130);
+        B.audio.sfx('heal');
       } else {
         this.explodeArea(x, y, pr.splash, pr.damage, {
           critChance: pr.critChance, critMult: pr.critMult, knockback: pr.knockback,
@@ -3394,10 +3714,29 @@
         crit = true;
         dmg *= opts.critMult || 1.5;
       }
+      if (run && e.shellTime > 0) dmg *= (e.shellVuln || 1.15);
+      if (run && run.character && run.character.trait && run.character.trait.id === 'resin') {
+        const controlled = e.stun > 0 || (e.slowTime || 0) > 0 || (e.shellTime || 0) > 0;
+        if (controlled) dmg *= 1.15;
+      }
       if (!opts.trueDamage) dmg *= (1 - (e.dmgReduction || 0));
       const actual = Math.max(1, Math.round(dmg));
       e.hp -= actual;
       e.hitFlash = 0.13;
+      // 莲丝传导：只有直接武器伤害会传导，且被传导的二次伤害标记为 mechanicDerived，不会再次传导或触发机制。
+      if (run && this.tethers && this.tethers.length && !opts.mechanicDerived && opts.weaponId) {
+        for (const t of this.tethers.slice()) {
+          const otherUid = t.a === e.uid ? t.b : (t.b === e.uid ? t.a : null);
+          if (otherUid == null) continue;
+          const other = this.enemies.find(x => x.uid === otherUid && !x.dead);
+          if (!other) continue;
+          this.hitEnemy(other, actual * t.rate, {
+            mechanicDerived: true, noCrit: true, noLifesteal: true, source: 'lotus_arc', silent: false
+          });
+          this.addFxRing(other.x, other.y, 4, 18, 0.18, t.color || '#8ee8ca');
+          if (other.dead) t.time = 0;
+        }
+      }
       if (crit && directDef && run && run.mechanics && run.mechanics.frostheart && e.hp > 0) {
         const fr = run.mechanics.frostheart;
         e.frostTime = fr >= 2 ? 4.5 : 3;
@@ -3472,6 +3811,9 @@
       if (run) {
         run.waveKills++;
         run.totalKills++;
+        if (run.inventory && run.inventory.some(w => w.id === 'bronze_gong')) {
+          run.resonance = (run.resonance || 0) + 1;
+        }
       }
       const def = e.def;
       const color = def.color;
@@ -3624,6 +3966,19 @@
           if (e.slowTime <= 0) { e.slowTime = 0; e.slowFactor = 1; }
         }
         if (e.frostTime > 0) e.frostTime = Math.max(0, e.frostTime - dt);
+        if (e.shellTime > 0) {
+          e.shellTime -= dt;
+          if (e.shellTime <= 0) {
+            e.shellTime = 0;
+            if (this.state === 'wave') {
+              this.explodeArea(e.x, e.y, e.shellRadius || 70, (e.shellBase || run.lastAttackBase || 8) * 0.35, {
+                color: '#ffd07a', weaponId: 'amber_cocoon', mechanicDerived: true
+              });
+              this.addFxRing(e.x, e.y, 8, e.shellRadius || 70, 0.34, '#ffe09a');
+              if (e.dead) { this.enemies.splice(i, 1); continue; }
+            }
+          }
+        }
         if (e.stun > 0) {
           e.stun -= dt;
         } else if (e.boss) {
@@ -4030,6 +4385,15 @@
       run.hp -= dmg;
       run.invuln = 0.7;
       this.hurtFlash = 1;
+      if (run.hp > 0 && run.character && run.character.trait && run.character.trait.id === 'lotus' && (run.traitCd || 0) <= 0) {
+        run.traitCd = 8;
+        this.zones.push({
+          type: 'lotus', x: p.x, y: p.y, r: 140, life: 3, maxLife: 3,
+          tick: 0, heal: 1.5, slowFactor: 0.80, color: '#8fe3cc', seed: Math.random() * 10
+        });
+        this.addFxRing(p.x, p.y, 14, 140, 0.5, '#b9f6e1');
+        this.addFloatText(p.x, p.y - 52, '莲叶泽', '#b9f6e1', 19);
+      }
       this.shake = Math.max(this.shake, 9);
       p.hitFlash = 1;
       this.addFloatText(p.x + rand(-6, 6), p.y - 34, `-${dmg}`, '#ff90a5', 27);
