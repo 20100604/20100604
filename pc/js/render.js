@@ -2016,6 +2016,31 @@
         drawLeaf(g, 0, -16, 25, 6, -1.78, pal.dark, '#061713', 1.9);
         drawLeaf(g, 2, -15, 20, 5.2, -1.16, pal.leaf, '#061713', 1.9);
       }
+      // v4.3 三位新芽斗士的专属轮廓：荷叶水环 / 竹荪菌裙 / 松针披风。
+      if (ch.id === 'ouou') {
+        g.save(); g.strokeStyle = 'rgba(202,251,221,.28)'; g.lineWidth = 2.6;
+        g.beginPath(); g.ellipse(0, 15, 29 + Math.sin(t * 1.7) * 1.8, 9.5, 0, 0, TAU); g.stroke();
+        drawLeaf(g, -2, -12, 29, 11, -2.36, pal.leaf, '#061713', 1.9);
+        drawLeaf(g, 3, -12, 27, 10, -0.72, pal.leaf, '#061713', 1.9);
+        g.restore();
+      }
+      if (ch.id === 'zhusun') {
+        g.save();
+        g.fillStyle = 'rgba(249,255,226,.25)'; g.strokeStyle = 'rgba(126,154,92,.8)'; g.lineWidth = 1.4;
+        g.beginPath(); g.moveTo(-17, 4); g.quadraticCurveTo(-22, 17, -25, 22);
+        for (let i = 0; i < 5; i++) g.quadraticCurveTo(-22 + i * 11, 27 + (i % 2) * 2, -17 + i * 8.5, 22 - i * 1.2);
+        g.quadraticCurveTo(22, 17, 17, 4); g.closePath(); g.fill(); g.stroke();
+        g.strokeStyle = 'rgba(126,154,92,.52)'; g.lineWidth = 1;
+        for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(-15 + i * 7, 7); g.quadraticCurveTo(-14 + i * 7, 16, -17 + i * 8.5, 22 - i * 1.2); g.stroke(); }
+        g.restore();
+      }
+      if (ch.id === 'songzhen') {
+        g.save();
+        for (let i = -2; i <= 2; i++) drawLeaf(g, 0, -13, 27 - Math.abs(i) * 3, 4.2, -1.57 + i * 0.38, i % 2 ? pal.dark : pal.leaf, '#061713', 1.6);
+        g.fillStyle = 'rgba(255,217,126,.25)'; g.strokeStyle = 'rgba(255,222,145,.75)'; g.lineWidth = 1.5;
+        g.beginPath(); g.moveTo(15, 11); g.quadraticCurveTo(25, 5, 21, -2); g.quadraticCurveTo(17, 5, 15, 11); g.closePath(); g.fill(); g.stroke();
+        g.restore();
+      }
 
       // 脚
       g.fillStyle = pal.dark; g.strokeStyle = '#061713'; g.lineWidth = 2.3;
@@ -2031,6 +2056,27 @@
       ellipse(g, 0, 7, 11, 9); g.fill();
       g.fillStyle = 'rgba(255,255,255,.2)';
       ellipse(g, -7.4, -10, 6, 3.3); g.fill();
+      // v4.3 材质小纹：莲藕节、竹节亮环、松脂琥珀斑。
+      if (ch.id === 'ouou') {
+        g.save(); g.strokeStyle = 'rgba(31,105,91,.38)'; g.lineWidth = 1.7;
+        g.beginPath(); g.arc(-7, 2, 11, -1.05, 1.0); g.stroke();
+        g.beginPath(); g.arc(8, 6, 7, -0.7, 1.25); g.stroke();
+        g.fillStyle = 'rgba(255,241,205,.3)'; for (let i = 0; i < 3; i++) { circle(g, -10 + i * 3.3, 8 + (i % 2) * 1.7, 1.15); g.fill(); }
+        g.restore();
+      } else if (ch.id === 'zhusun') {
+        g.save(); g.strokeStyle = 'rgba(116,131,79,.55)'; g.lineWidth = 1.35;
+        for (const y of [-7, 5]) { g.beginPath(); g.moveTo(-14, y - 1.2); g.quadraticCurveTo(0, y + 2.2, 14, y - 1.2); g.stroke(); }
+        g.strokeStyle = 'rgba(255,255,231,.38)'; g.lineWidth = 1.3;
+        g.beginPath(); g.moveTo(-11, -9.2); g.quadraticCurveTo(0, -6.4, 11, -9.2); g.stroke();
+        g.restore();
+      } else if (ch.id === 'songzhen') {
+        g.save();
+        g.fillStyle = 'rgba(255,224,141,.42)'; g.strokeStyle = 'rgba(111,71,36,.55)'; g.lineWidth = 1.2;
+        for (const [ax, ay, r] of [[-8, 5, 3.2], [6, 9, 2.2], [10, -1, 1.6]]) { g.beginPath(); g.arc(ax, ay, r, 0, TAU); g.fill(); g.stroke(); }
+        g.strokeStyle = 'rgba(109,73,41,.42)'; g.lineWidth = 1.2;
+        g.beginPath(); g.moveTo(-13, -7); g.lineTo(-5, -10); g.moveTo(8, -10); g.lineTo(14, -7); g.stroke();
+        g.restore();
+      }
 
       // 头饰 / 嫩芽 / 帽子
       if (ch.id === 'aya') {
@@ -2065,6 +2111,22 @@
       } else if (ch.id === 'jue') {
         g.fillStyle = pal.accent; g.strokeStyle = '#061713'; g.lineWidth = 1.8;
         drawLeaf(g, 5, -18, 16, 5, -0.2, pal.accent, '#061713', 1.8);
+      } else if (ch.id === 'ouou') {
+        g.strokeStyle = '#3c8878'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(0, -18); g.quadraticCurveTo(-1, -25, 0, -29); g.stroke();
+        drawLeaf(g, -2, -26, 19, 8, -2.55, pal.leaf, '#061713', 2.0);
+        drawLeaf(g, 2, -26, 19, 8, -0.58, pal.leaf, '#061713', 2.0);
+        g.fillStyle = '#ffe3b1'; g.strokeStyle = '#061713'; g.lineWidth = 1.4;
+        g.beginPath(); g.ellipse(0, -29, 6.2, 3.6, 0, 0, TAU); g.fill(); g.stroke();
+        g.fillStyle = 'rgba(206,144,82,.75)'; for (let i = -1; i <= 1; i++) { circle(g, i * 2.4, -29, 0.65); g.fill(); }
+      } else if (ch.id === 'zhusun') {
+        g.strokeStyle = '#748e54'; g.lineWidth = 2.1; g.beginPath(); g.moveTo(0, -18); g.quadraticCurveTo(1, -25, 1, -29); g.stroke();
+        drawLeaf(g, 0, -22, 17, 6.1, -1.57, pal.leaf, '#061713', 1.9);
+        g.fillStyle = 'rgba(249,255,228,.52)'; g.strokeStyle = 'rgba(126,154,92,.8)'; g.lineWidth = 1.2;
+        g.beginPath(); g.moveTo(-12, -20); g.quadraticCurveTo(0, -31, 12, -20); g.quadraticCurveTo(0, -24, -12, -20); g.closePath(); g.fill(); g.stroke();
+      } else if (ch.id === 'songzhen') {
+        for (let i = -1; i <= 1; i++) drawLeaf(g, i * 3, -21, 13, 4.3, -1.57 + i * 0.46, i === 0 ? pal.leaf : pal.accent, '#061713', 1.7);
+        g.fillStyle = '#ffd16f'; g.strokeStyle = '#5e4528'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(0, -22); g.lineTo(4.2, -27); g.lineTo(0, -31); g.lineTo(-4.2, -27); g.closePath(); g.fill(); g.stroke();
+        g.fillStyle = 'rgba(255,255,224,.75)'; circle(g, -1.1, -28, 1.05); g.fill();
       }
 
       // 眼睛（随视线轻微移动）
