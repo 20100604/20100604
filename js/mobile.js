@@ -136,12 +136,12 @@
     }
 
     loadSettings() {
-      const def = { lefty: false, stick: 1, profile: '', ver: B.VERSION };
+      const def = { lefty: false, stick: 1, profile: '', orientation: 'landscape', ver: B.VERSION };
       try {
         const raw = JSON.parse(localStorage.getItem('budbound-mobile-settings') || '{}');
         // 版本升级时重新按新设备的性能策略选择默认画质；旧版手动选择的均衡 / 清晰档不让它继续拖慢手机。
         const sameVer = raw.ver === B.VERSION;
-        return { lefty: !!raw.lefty, stick: [0, 1, 2].includes(raw.stick) ? raw.stick : 1, profile: sameVer && profileOrder.includes(raw.profile) ? raw.profile : '', ver: B.VERSION };
+        return { lefty: !!raw.lefty, stick: [0, 1, 2].includes(raw.stick) ? raw.stick : 1, profile: sameVer && profileOrder.includes(raw.profile) ? raw.profile : '', orientation: raw.orientation === 'portrait' ? 'portrait' : 'landscape', ver: B.VERSION };
       } catch (err) { return def; }
     }
 
@@ -200,21 +200,9 @@
         <div id="m-screen" class="m-screen hidden"></div>
         <div id="m-modal" class="m-modal hidden"></div>
         <div id="m-toast" class="m-toast-stack" aria-live="polite"></div>
-        <div id="m-rotate" class="m-rotate hidden">
-          <div class="mr-icon">↻</div><b>请横屏游玩</b>
-          <span>把手机横过来。系统自动旋转无效时，点下面的“强制横屏”。</span>
-          <div class="mr-actions">
-            <button class="mr-force" type="button" data-mact="forceLandscape" data-dir="left">强制横屏 · 顶部朝左</button>
-            <button class="mr-force alt" type="button" data-mact="forceLandscape" data-dir="right">强制横屏 · 顶部朝右</button>
-            <div class="mr-links">
-              <button class="mr-link" type="button" data-mact="immersiveRetry">再试全屏并锁定横屏</button>
-              <button class="mr-link" type="button" data-mact="copyLink">复制网址</button>
-            </div>
-          </div>
-          <small class="mr-note">如果是在微信 / QQ 等 App 的内置浏览器中打开，它会锁住竖屏：可点右上角「…」→「在浏览器打开」，或复制网址到 Chrome / 手机自带浏览器。安装到主屏幕可获得全屏。</small>
-        </div>
+        <div id="m-rotate" class="m-rotate hidden"></div>
         <div id="m-launch" class="m-launch hidden">
-          <span class="ml-badge">手机横屏版 · v${B.VERSION}</span>
+          <span class="ml-badge">手机触控版 · v${B.VERSION}</span>
           <div class="ml-icon">${B.avatarSvg(B.CHARACTERS[0])}</div>
           <h2>横屏全屏，进入萤野</h2>
           <p>点一下开始，游戏会切换到全屏并锁定横屏。</p>
@@ -305,8 +293,11 @@
       catch (err) { return false; }
     }
 
+    orientationPref() { return this.settings.orientation === 'portrait' ? 'portrait' : 'landscape'; }
+
     shouldShowLaunchGate() {
       if (this._launchDismissed) return false;
+      if (this.orientationPref() === 'portrait') return false;
       if (this.isStandaloneMode() || this.app.isFullscreen()) return false;
       try { if (sessionStorage.getItem('budbound-launch-skipped') === '1') return false; } catch (err) { /* ignore */ }
       return true;
@@ -337,11 +328,11 @@
       // 最多等 1.4 秒，仍锁在竖屏就自动启用“强制横屏”，免得一直卡在入口。
       let settled = false;
       const fallbackTimer = setTimeout(() => {
-        if (!settled && !this.forceLandscape && window.innerHeight > window.innerWidth * 1.04) this.enableForceLandscape('left', true);
+        if (!settled && !this.forceLandscape && this.orientationPref() === 'landscape' && window.innerHeight > window.innerWidth * 1.04) this.enableForceLandscape('left', true);
       }, 1400);
       return Promise.resolve(p).then(res => {
         settled = true; clearTimeout(fallbackTimer);
-        if (!this.forceLandscape && window.innerHeight > window.innerWidth * 1.04 && (!res || !res.fullscreen || res.landscape === false)) {
+        if (!this.forceLandscape && this.orientationPref() === 'landscape' && window.innerHeight > window.innerWidth * 1.04 && (!res || !res.fullscreen || res.landscape === false)) {
           this.enableForceLandscape('left', true);
           return;
         }
@@ -350,7 +341,7 @@
         this.render();
       }).catch(() => {
         settled = true; clearTimeout(fallbackTimer);
-        if (!this.forceLandscape && window.innerHeight > window.innerWidth * 1.04) this.enableForceLandscape('left', true);
+        if (!this.forceLandscape && this.orientationPref() === 'landscape' && window.innerHeight > window.innerWidth * 1.04) this.enableForceLandscape('left', true);
       });
     }
 
@@ -452,20 +443,80 @@
       else legacy();
     }
 
-    isPortraitRaw() { return !this.forceLandscape && window.innerHeight > window.innerWidth * 1.04; }
+    isPhysicalPortrait() { return window.innerHeight > window.innerWidth * 1.04; }
+
+    isOrientationBlocked() {
+      if (this.forceLandscape) return false;
+      const pp = this.isPhysicalPortrait();
+      return this.orientationPref() === 'portrait' ? !pp : pp;
+    }
+
+    // 触控层也用它判断“当前方向是否可用”；竖屏模式下物理竖屏是有效方向。
+    isPortraitRaw() { return this.isOrientationBlocked(); }
+
+    setOrientationPreference(pref) {
+      pref = pref === 'portrait' ? 'portrait' : 'landscape';
+      if (this.orientationPref() === pref) return;
+      const resume = this._pausedByPortrait && this.game.state === 'paused';
+      if (this.forceLandscape) {
+        this.forceLandscape = false;
+        document.body.classList.remove('force-landscape'); this.root.classList.remove('force-landscape');
+        delete document.body.dataset.vlDir; delete this.root.dataset.vlDir;
+        const st0 = document.documentElement.style;
+        for (const k of ['--vl-left', '--vl-top', '--vl-width', '--vl-height']) st0.removeProperty(k);
+      }
+      this.settings.orientation = pref; this.saveSettings();
+      this.updateOrientation(true);
+      this.app.fitStage();
+      this.render();
+      this.showToast(pref === 'portrait' ? '屏幕方向：竖屏（视野较窄，切回横屏更开阔）。' : '屏幕方向：横屏（如浏览器锁竖屏，可点“强制横屏”）。', 'info');
+      if (resume && !this.isOrientationBlocked()) { this._pausedByPortrait = false; this.game.resume(); }
+    }
+
+    updateRotateGate() {
+      if (!this.rotate) return;
+      const pref = this.orientationPref(), physicalPortrait = this.isPhysicalPortrait();
+      const key = pref + ':' + (physicalPortrait ? 'portrait' : 'landscape');
+      if (this._rotateGateKey === key) return;
+      this._rotateGateKey = key;
+      if (pref === 'portrait') {
+        this.rotate.innerHTML = `<div class="mr-icon">↻</div><b>请竖屏游玩</b><span>当前是竖屏模式。请把手机竖过来；也可以切回横屏模式。</span><div class="mr-actions"><button class="mr-force" type="button" data-mact="orientationLandscape">切回横屏模式</button></div><small class="mr-note">屏幕方向可以在主页或暂停设置里随时切换。</small>`;
+        return;
+      }
+      this.rotate.innerHTML = `<div class="mr-icon">↻</div><b>请横屏游玩</b>
+        <span>把手机横过来。系统自动旋转无效时，点下面的“强制横屏”或“采用竖屏模式”。</span>
+        <div class="mr-actions">
+          <button class="mr-force" type="button" data-mact="forceLandscape" data-dir="left">强制横屏 · 顶部朝左</button>
+          <button class="mr-force alt" type="button" data-mact="forceLandscape" data-dir="right">强制横屏 · 顶部朝右</button>
+          <button class="mr-force alt" type="button" data-mact="orientationPortrait">采用竖屏模式（不用横屏）</button>
+          <div class="mr-links">
+            <button class="mr-link" type="button" data-mact="immersiveRetry">再试全屏并锁定横屏</button>
+            <button class="mr-link" type="button" data-mact="copyLink">复制网址</button>
+          </div>
+        </div>
+        <small class="mr-note">如果是在微信 / QQ 等 App 的内置浏览器中打开，它会锁住竖屏：可点右上角「…」→「在浏览器打开」，或直接采用竖屏模式。安装到主屏幕可获得全屏。</small>`;
+    }
 
     updateOrientation(force) {
       if (!this.root) return false;
-      const p = this.isPortraitRaw();
-      if (!force && p === this._portrait) return false;
-      this._portrait = p;
-      this.root.classList.toggle('portrait', p);
-      this.rotate.classList.toggle('hidden', !p || this.launchOpen);
-      if (p) {
+      const blocked = this.isOrientationBlocked();
+      const pp = this.orientationPref() === 'portrait' && this.isPhysicalPortrait();
+      const prevPP = document.body.classList.contains('portrait-play');
+      if (pp !== prevPP) {
+        document.body.classList.toggle('portrait-play', pp);
+        this.root.classList.toggle('portrait-play', pp);
+      }
+      this.updateRotateGate();
+      if (!force && blocked === this._portrait && pp === prevPP) return false;
+      this._portrait = blocked;
+      this.root.classList.toggle('portrait', blocked);
+      this.rotate.classList.toggle('hidden', !blocked || this.launchOpen);
+      if (blocked) {
         this.touch.reset();
         if (this.game.state === 'wave') { this._pausedByPortrait = true; this.game.pause(); }
       }
-      this.touchEl.classList.toggle('hidden', p || this.game.state !== 'wave');
+      this.touchEl.classList.toggle('hidden', blocked || this.game.state !== 'wave');
+      if (pp !== prevPP) this.app.fitStage();
       return true;
     }
 
@@ -524,6 +575,9 @@
       if (act === 'exitForceLandscape') { this.disableForceLandscape(); return; }
       if (act === 'immersiveRetry') { this.retryImmersive(); return; }
       if (act === 'copyLink') { this.copyPageUrl(); return; }
+      if (act === 'orientationToggle') { this.setOrientationPreference(this.orientationPref() === 'portrait' ? 'landscape' : 'portrait'); return; }
+      if (act === 'orientationPortrait') { this.setOrientationPreference('portrait'); return; }
+      if (act === 'orientationLandscape') { this.setOrientationPreference('landscape'); return; }
       if (act === 'closeModal') { this.closeModal(); return; }
       if (act === 'char') { app.selectedChar = d.id; app.syncSelections(); this.render(); return; }
       if (act === 'diff') { app.selectedDiff = d.id; app.syncSelections(); this.render(); return; }
@@ -566,13 +620,13 @@
       return `<section class="m-page m-home">
         <div class="m-home-copy">
           <span class="m-kicker">萤野狂潮</span>
-          <div class="m-home-brand"><div class="m-home-hero">${B.avatarSvg(hero)}</div><div class="m-home-title"><h1>芽斗士</h1><p>横屏触控 · 自动战斗 · 双指走位</p></div></div>
+          <div class="m-home-brand"><div class="m-home-hero">${B.avatarSvg(hero)}</div><div class="m-home-title"><h1>芽斗士</h1><p>${this.orientationPref() === 'portrait' ? '竖屏触控' : '横屏触控'} · 自动战斗 · 双指走位</p></div></div>
           <div class="m-home-stats"><span>冒险最佳 <b>${best}</b>/20 波</span><span>凯旋 <b>${wins}</b></span><span>守卫最佳 <b>${guardBest}</b>/15 波</span></div>
         </div>
         <div class="m-home-actions">
           <button class="m-btn primary m-big" data-mact="start"><span>开始冒险</span><small>踏入萤野 · 20 波</small></button>
           <button class="m-btn m-big" data-mact="guard"><span>守卫灵种</span><small>三垣守卫 · 15 波</small></button>
-          <div class="m-home-links"><button class="m-pill" data-mact="guide">玩法指南</button>${install}<button class="m-pill" data-mact="fullscreen">${this.isFullscreen() ? '退出全屏' : '全屏模式'}</button><button class="m-pill" data-mact="pauseSound">${m.sound === false ? '声音：关' : '声音：开'}</button></div>
+          <div class="m-home-links"><button class="m-pill" data-mact="guide">玩法指南</button>${install}<button class="m-pill" data-mact="fullscreen">${this.isFullscreen() ? '退出全屏' : '全屏模式'}</button><button class="m-pill" data-mact="orientationToggle">方向：${this.orientationPref() === 'portrait' ? '竖屏' : '横屏'}</button><button class="m-pill" data-mact="pauseSound">${m.sound === false ? '声音：关' : '声音：开'}</button></div>
         </div>
       </section>`;
     }
@@ -587,7 +641,7 @@
       const maps = guard ? '' : `<section class="m-setup-group"><label>世界</label><div class="m-pick-row">${B.MAP_IDS.map(id => { const b = B.BIOMES[id]; return `<button class="m-pick ${id === app.selectedMap ? 'on' : ''}" type="button" data-mact="map" data-id="${id}"><b>${esc(b.name)}</b><small>${esc((b.subtitle || '').split(' · ')[0])}</small></button>`; }).join('')}</div></section>`;
       const hint = guard ? '守卫整备：进入后先布置防线与防护塔，再迎击敌潮。' : `${ch.style || ''} ${diff.desc || ''}`;
       return `<section class="m-page m-setup">
-        <header class="m-bar"><button class="m-back" type="button" data-mact="back">‹ 返回</button><div><span class="m-kicker">${guard ? '三垣守卫 · 整备准备' : '准备出发'}</span><b>${guard ? '守卫灵种' : '踏入萤野'}</b></div><span class="m-note">${guard ? '横屏触控' : '20 波 · 最长 90 秒'}</span></header>
+        <header class="m-bar"><button class="m-back" type="button" data-mact="back">‹ 返回</button><div><span class="m-kicker">${guard ? '三垣守卫 · 整备准备' : '准备出发'}</span><b>${guard ? '守卫灵种' : '踏入萤野'}</b></div><span class="m-note">${guard ? (this.orientationPref() === 'portrait' ? '竖屏触控' : '横屏触控') : '20 波 · 最长 90 秒'}</span></header>
         <div class="m-setup-body">
           <section class="m-setup-group"><label>芽斗士</label><div class="m-pick-row">${chars}</div></section>
           <div class="m-setup-two">
@@ -704,7 +758,7 @@
           <div class="m-pause-head"><span class="m-kicker">林间小憩</span><h2>冒险已暂停</h2>${run ? `<p>第 ${run.wave} 波 · ${esc(run.character.name)} · 生命 ${Math.ceil(run.hp)}/${run.maxHp}</p>` : ''}</div>
           <div class="m-pause-actions"><button class="m-btn primary" type="button" data-mact="resume">继续冒险 <i>→</i></button><button class="m-btn" type="button" data-mact="guide">玩法指南</button></div>
           <div class="m-settings">
-            <button class="m-pill" type="button" data-mact="pauseSound">声音：${sound}</button><button class="m-pill" type="button" data-mact="quality">画质：${prof}</button><button class="m-pill" type="button" data-mact="fullscreen">${this.isFullscreen() ? '退出全屏' : '全屏模式'}</button><button class="m-pill" type="button" data-mact="lefty">操作：${lefty}</button><button class="m-pill" type="button" data-mact="stick">摇杆：${stick}</button>${this.forceLandscape ? `<button class="m-pill" type="button" data-mact="flipLandscape">横屏方向：${this.forceDir === 'left' ? '左' : '右'}</button><button class="m-pill" type="button" data-mact="exitForceLandscape">退出强制横屏</button>` : ''}
+            <button class="m-pill" type="button" data-mact="pauseSound">声音：${sound}</button><button class="m-pill" type="button" data-mact="quality">画质：${prof}</button><button class="m-pill" type="button" data-mact="fullscreen">${this.isFullscreen() ? '退出全屏' : '全屏模式'}</button><button class="m-pill" type="button" data-mact="orientationToggle">方向：${this.orientationPref() === 'portrait' ? '竖屏' : '横屏'}</button><button class="m-pill" type="button" data-mact="lefty">操作：${lefty}</button><button class="m-pill" type="button" data-mact="stick">摇杆：${stick}</button>${this.forceLandscape ? `<button class="m-pill" type="button" data-mact="flipLandscape">横屏方向：${this.forceDir === 'left' ? '左' : '右'}</button><button class="m-pill" type="button" data-mact="exitForceLandscape">退出强制横屏</button>` : ''}
           </div>
           ${confirm}
           <div class="m-pause-foot"><button class="m-linkbtn" type="button" data-mact="abandonAsk">回到营地</button><span>画质只影响清晰度与粒子，不影响战斗数值。</span></div>
@@ -840,7 +894,7 @@
 
     openGuide() {
       const secs = (B.GUIDE_SECTIONS || []).map(s => `<section class="m-guide-sec"><h3>${s.icon} ${esc(s.title)}</h3>${s.lines.map(l => `<p>${l}</p>`).join('')}</section>`).join('');
-      this.modal.innerHTML = `<div class="m-modal-panel"><header><b>玩法指南</b><button class="m-pill" type="button" data-mact="closeModal">关闭 ✕</button></header><div class="m-modal-scroll"><section class="m-guide-touch"><h3>手机横屏操作</h3><p><b>左拇指</b>在左半屏任意位置按下并拖动：移动芽斗士；松开即停。</p><p><b>右拇指</b>点右下角「闪」：向当前移动方向灵闪，带短暂无敌。</p><p>自动瞄准、自动攻击、自动拾取。右侧顶部「Ⅱ」暂停；竖屏时游戏会自动暂停并提示横屏。</p></section>${secs}<section class="m-guide-sec"><h3>安装与离线</h3><p>Android Chrome 菜单「安装应用」；iPhone Safari 分享菜单「添加到主屏幕」。以上需要在 HTTPS 站点访问。</p></section></div></div>`;
+      this.modal.innerHTML = `<div class="m-modal-panel"><header><b>玩法指南</b><button class="m-pill" type="button" data-mact="closeModal">关闭 ✕</button></header><div class="m-modal-scroll"><section class="m-guide-touch"><h3>手机触控操作（横屏 / 竖屏）</h3><p><b>左拇指</b>在左侧触控区任意位置按下并拖动：移动芽斗士；松开即停（竖屏时触控区在左下半屏）。</p><p><b>右拇指</b>点右下角「闪」：向当前移动方向灵闪，带短暂无敌。</p><p><b>屏幕方向</b>：主页或暂停设置里点「方向：横屏 / 竖屏」。横屏视野更开阔；竖屏时冒险舞台位于上方、触控区在下半屏。若当前方向与手机朝向不一致会自动暂停并提示；内置浏览器锁竖屏时也可用「强制横屏」。</p><p>自动瞄准、自动攻击、自动拾取。右上角「Ⅱ」暂停。</p></section>${secs}<section class="m-guide-sec"><h3>安装与离线</h3><p>Android Chrome 菜单「安装应用」；iPhone Safari 分享菜单「添加到主屏幕」。以上需要在 HTTPS 站点访问。</p></section></div></div>`;
       this.modal.classList.remove('hidden'); this.modalOpen = true;
     }
 

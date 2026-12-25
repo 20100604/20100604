@@ -522,3 +522,48 @@ body.force-landscape .m-end-panel { width: min(680px, 96vh); max-height: 97vw; }
 body.force-landscape .m-banner { max-width: 80vh; }
 body.force-landscape .m-toast { max-width: min(400px, 72vh); }
 body.force-landscape .m-modal-panel { width: min(920px, 96vh); height: 94vw; max-height: 650px; height: min(94vw, 650px); }
+
+/* =========================================================
+   v3.4.0 竖屏模式：在主页 / 暂停设置里切到“方向：竖屏”后启用。
+   冒险舞台缩放在顶部 HUD 下方，触控区放在屏幕下半部；菜单改为单列。
+   ========================================================= */
+body.portrait-play #stage { top: calc(var(--stage-top, 50%) + env(safe-area-inset-top, 0px)); }
+
+/* 竖屏战斗 HUD：第一行角色/暂停，第二行波次计时，第三行下面才是舞台。 */
+body.portrait-play .mh-left { max-width: calc(100vw - 68px); }
+body.portrait-play .mh-center { top: calc(max(5px, env(safe-area-inset-top, 0px)) + 55px); width: min(222px, 58vw); }
+body.portrait-play .mh-mech { top: calc(env(safe-area-inset-top, 0px) + 116px); max-width: 72vw; }
+body.portrait-play .m-boss, body.portrait-play .m-guard { top: calc(env(safe-area-inset-top, 0px) + 112px); width: min(360px, 90vw); }
+body.portrait-play .m-stick-zone { top: 355px; width: 62%; }
+body.portrait-play #mobile-root.lefty .m-stick-zone { left: 38%; right: 0; width: 62%; }
+body.portrait-play .m-banner { top: 34%; }
+body.portrait-play .m-toast-stack { bottom: 150px; }
+body.portrait-play .m-toast { max-width: 86vw; }
+
+/* 主界面：上下居中单列，按钮区域够大，方向设置也在这里。 */
+body.portrait-play .m-home { grid-template-columns: 1fr; align-content: center; justify-items: center; gap: 22px; padding: max(26px, env(safe-area-inset-top, 0px)) 22px max(22px, env(safe-area-inset-bottom, 0px)); overflow-y: auto; }
+body.portrait-play .m-home-copy { width: 100%; padding-left: 0; display: flex; flex-direction: column; align-items: center; text-align: center; }
+body.portrait-play .m-home-brand { flex-direction: column; justify-content: center; align-items: center; gap: 9px; }
+body.portrait-play .m-home-hero { width: 130px; height: 130px; flex-basis: 130px; }
+body.portrait-play .m-home-copy h1 { margin: 0; font-size: clamp(58px, 17vw, 78px); letter-spacing: 6px; }
+body.portrait-play .m-home-copy p { margin-bottom: 8px; font-size: 12px; letter-spacing: .5px; }
+body.portrait-play .m-home-stats { justify-content: center; }
+body.portrait-play .m-home-actions { width: min(346px, 92vw); gap: 10px; }
+body.portrait-play .m-home-actions .m-btn.m-big { min-height: 58px; }
+body.portrait-play .m-home-links { justify-content: center; }
+
+/* 出发 / 补给 / 暂停 / 结算：窄屏改单列或让内容可滚动。 */
+body.portrait-play .m-setup-two { grid-template-columns: 1fr; align-items: stretch; gap: 9px; }
+body.portrait-play .m-pick.m-char { min-width: 150px; }
+body.portrait-play .m-foot .m-btn { flex: 0 0 auto; }
+body.portrait-play .m-offer-strip { align-items: flex-start; padding-top: 12px; }
+body.portrait-play .m-offer { flex: 0 0 min(280px, 78vw); min-height: 260px; }
+body.portrait-play .m-shop-foot { flex-wrap: wrap; gap: 7px; padding: 8px 12px max(8px, env(safe-area-inset-bottom, 0px)); }
+body.portrait-play .m-shop-foot .m-btn.primary { flex: 1 0 100%; }
+body.portrait-play .m-upcards { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+body.portrait-play .m-upcard { flex: 0 0 auto; min-height: 170px; padding: 9px 12px 7px; }
+body.portrait-play .m-pause-panel { grid-template-columns: 1fr; grid-template-areas: "head" "actions" "settings" "confirm" "foot"; width: min(430px, 94vw); max-height: 92vh; gap: 8px; overflow-y: auto; }
+body.portrait-play .m-pause-head { text-align: center; }
+body.portrait-play .m-pause-head h2 { font-size: 32px; }
+body.portrait-play .m-settings { justify-content: center; }
+body.portrait-play .m-end-panel { width: min(430px, 94vw); max-height: 92dvh; }

@@ -333,7 +333,11 @@
       const vw = swapped ? window.innerHeight : window.innerWidth;
       const vh = swapped ? window.innerWidth : window.innerHeight;
       const scale = Math.min(vw / 1600, vh / 900);
-      document.documentElement.style.setProperty('--stage-scale', String(scale));
+      const st = document.documentElement.style;
+      st.setProperty('--stage-scale', String(scale));
+      // 竖屏模式：把 16:9 的冒险舞台放在顶部 HUD 下方，不挡在屏幕中央。
+      if (document.body.classList.contains('portrait-play')) st.setProperty('--stage-top', (110 + 450 * scale).toFixed(1) + 'px');
+      else st.removeProperty('--stage-top');
       if (this.game) this.game.setResolutionScale(scale);
     }
 
