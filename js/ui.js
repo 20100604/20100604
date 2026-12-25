@@ -328,7 +328,11 @@
     }
 
     fitStage() {
-      const scale = Math.min(window.innerWidth / 1600, window.innerHeight / 900);
+      // 强制横屏把画面旋转了 90°，舞台应按旋转后的“本地宽高”适配。
+      const swapped = document.body.classList.contains('force-landscape');
+      const vw = swapped ? window.innerHeight : window.innerWidth;
+      const vh = swapped ? window.innerWidth : window.innerHeight;
+      const scale = Math.min(vw / 1600, vh / 900);
       document.documentElement.style.setProperty('--stage-scale', String(scale));
       if (this.game) this.game.setResolutionScale(scale);
     }

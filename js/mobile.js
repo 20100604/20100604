@@ -64,11 +64,13 @@
       e.preventDefault();
       this.pointerId = e.pointerId;
       // 摇杆圆心必须固定为这次按下的位置；否则会以屏幕左上角为原点，手指往哪拖都会偏向右下。
-      this.cx = e.clientX; this.cy = e.clientY;
+      // 强制横屏时画面整体旋转了 90°，这里换算到旋转后画面的本地坐标。
+      const pt = this.mobile.toLocalPoint(e.clientX, e.clientY);
+      this.cx = pt.x; this.cy = pt.y;
       this.radius = [46, 54, 64][this.mobile.settings.stick] || 54;
       this.base.style.width = this.base.style.height = `${this.radius * 2}px`;
-      this.base.style.left = `${e.clientX - this.radius}px`;
-      this.base.style.top = `${e.clientY - this.radius}px`;
+      this.base.style.left = `${pt.x - this.radius}px`;
+      this.base.style.top = `${pt.y - this.radius}px`;
       this.base.classList.add('show');
       this.knob.style.transform = 'translate(-50%, -50%)';
       try { this.zone.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
@@ -90,7 +92,8 @@
     }
 
     update(e) {
-      const dx = e.clientX - this.cx, dy = e.clientY - this.cy;
+      const pt = this.mobile.toLocalPoint(e.clientX, e.clientY);
+      const dx = pt.x - this.cx, dy = pt.y - this.cy;
       const r = this.radius, travel = r * 0.72, dead = r * 0.14;
       const dist = Math.hypot(dx, dy);
       if (dist < 0.001) { this.game.touchMove.x = 0; this.game.touchMove.y = 0; return; }
@@ -129,6 +132,7 @@
       this._sig = {}; this.screenType = ''; this.lastState = '';
       this._resizeTimer = 0;
       this.launchOpen = false; this._launchDismissed = false;
+      this.forceLandscape = false; this.forceDir = 'left'; this._pausedByPortrait = false;
     }
 
     loadSettings() {
@@ -196,7 +200,19 @@
         <div id="m-screen" class="m-screen hidden"></div>
         <div id="m-modal" class="m-modal hidden"></div>
         <div id="m-toast" class="m-toast-stack" aria-live="polite"></div>
-        <div id="m-rotate" class="m-rotate hidden"><div class="mr-icon">↻</div><b>请横屏游玩</b><span>将手机横过来，继续在萤野里奔跑。</span></div>
+        <div id="m-rotate" class="m-rotate hidden">
+          <div class="mr-icon">↻</div><b>请横屏游玩</b>
+          <span>把手机横过来。系统自动旋转无效时，点下面的“强制横屏”。</span>
+          <div class="mr-actions">
+            <button class="mr-force" type="button" data-mact="forceLandscape" data-dir="left">强制横屏 · 顶部朝左</button>
+            <button class="mr-force alt" type="button" data-mact="forceLandscape" data-dir="right">强制横屏 · 顶部朝右</button>
+            <div class="mr-links">
+              <button class="mr-link" type="button" data-mact="immersiveRetry">再试全屏并锁定横屏</button>
+              <button class="mr-link" type="button" data-mact="copyLink">复制网址</button>
+            </div>
+          </div>
+          <small class="mr-note">如果是在微信 / QQ 等 App 的内置浏览器中打开，它会锁住竖屏：可点右上角「…」→「在浏览器打开」，或复制网址到 Chrome / 手机自带浏览器。安装到主屏幕可获得全屏。</small>
+        </div>
         <div id="m-launch" class="m-launch hidden">
           <span class="ml-badge">手机横屏版 · v${B.VERSION}</span>
           <div class="ml-icon">${B.avatarSvg(B.CHARACTERS[0])}</div>
@@ -222,11 +238,16 @@
       window.addEventListener('resize', () => {
         clearTimeout(this._resizeTimer);
         this._resizeTimer = setTimeout(() => {
+          this.syncForceLandscapeWithViewport();
           this.app.fitStage();
           if (this.updateOrientation()) this.render();
         }, 160);
       });
-      window.addEventListener('orientationchange', () => setTimeout(() => { if (this.updateOrientation()) this.render(); }, 220));
+      window.addEventListener('orientationchange', () => setTimeout(() => {
+        this.syncForceLandscapeWithViewport();
+        this.app.fitStage();
+        if (this.updateOrientation()) this.render();
+      }, 220));
       window.addEventListener('pageshow', ev => { if (ev.persisted) { this.touch.reset(); this.render(); } });
       document.addEventListener('visibilitychange', () => { if (document.hidden) this.touch.reset(); });
       window.addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); this.installPrompt = ev; if (this.screenType === 'home') this.render(); });
@@ -308,17 +329,41 @@
       this.render();
     }
 
-    beginImmersive() {
-      this._launchDismissed = true;
+    requestImmersive() {
       let p;
       try { p = this.app.enterImmersive ? this.app.enterImmersive() : Promise.resolve({ fullscreen: false, landscape: false, supported: false }); }
       catch (err) { p = Promise.resolve({ fullscreen: false, landscape: false, supported: false }); }
-      this.hideLaunchGate();
-      Promise.resolve(p).then(res => {
+      // 某些 App 内置浏览器既不支持 Fullscreen，也不会结算 requestFullscreen Promise；
+      // 最多等 1.4 秒，仍锁在竖屏就自动启用“强制横屏”，免得一直卡在入口。
+      let settled = false;
+      const fallbackTimer = setTimeout(() => {
+        if (!settled && !this.forceLandscape && window.innerHeight > window.innerWidth * 1.04) this.enableForceLandscape('left', true);
+      }, 1400);
+      return Promise.resolve(p).then(res => {
+        settled = true; clearTimeout(fallbackTimer);
+        if (!this.forceLandscape && window.innerHeight > window.innerWidth * 1.04 && (!res || !res.fullscreen || res.landscape === false)) {
+          this.enableForceLandscape('left', true);
+          return;
+        }
         if (!res || !res.fullscreen) this.showToast('浏览器未允许自动全屏：请从浏览器菜单选「添加到主屏幕」，或直接把手机横过来。', 'info');
         else if (res.landscape === false) this.showToast('已进入全屏；当前浏览器不支持自动锁定横屏，请把手机横过来。', 'info');
         this.render();
-      }).catch(() => {});
+      }).catch(() => {
+        settled = true; clearTimeout(fallbackTimer);
+        if (!this.forceLandscape && window.innerHeight > window.innerWidth * 1.04) this.enableForceLandscape('left', true);
+      });
+    }
+
+    beginImmersive() {
+      this._launchDismissed = true;
+      const p = this.requestImmersive();
+      this.hideLaunchGate();
+      return p;
+    }
+
+    retryImmersive() {
+      this._launchDismissed = true;
+      return this.requestImmersive();
     }
 
     skipLaunchGate() {
@@ -327,7 +372,87 @@
       this.hideLaunchGate();
     }
 
-    isPortraitRaw() { return window.innerHeight > window.innerWidth * 1.04; }
+    // 浏览器锁竖屏时（特别是微信 / QQ 等 App 的内置浏览器）无法用 Screen Orientation API 旋转，
+    // 于是把 #viewport 与 #mobile-root 一起旋转 90° 当作横屏画面；用户只要把手机横过来即可。
+    toLocalPoint(clientX, clientY) {
+      if (!this.forceLandscape) return { x: clientX, y: clientY };
+      const W = window.innerWidth, H = window.innerHeight;
+      if (this.forceDir === 'right') return { x: H - clientY, y: clientX };
+      return { x: clientY, y: W - clientX };
+    }
+
+    applyForceLandscapeGeometry() {
+      if (!this.forceLandscape) return;
+      const W = Math.max(1, window.innerWidth), H = Math.max(1, window.innerHeight);
+      const st = document.documentElement.style;
+      st.setProperty('--vl-width', H + 'px'); st.setProperty('--vl-height', W + 'px');
+      if (this.forceDir === 'right') { st.setProperty('--vl-left', '0px'); st.setProperty('--vl-top', H + 'px'); }
+      else { st.setProperty('--vl-left', W + 'px'); st.setProperty('--vl-top', '0px'); }
+      document.body.dataset.vlDir = this.forceDir; this.root.dataset.vlDir = this.forceDir;
+    }
+
+    enableForceLandscape(dir, showNote) {
+      this.forceLandscape = true; this.forceDir = dir === 'right' ? 'right' : 'left';
+      document.body.classList.add('force-landscape'); this.root.classList.add('force-landscape');
+      this.applyForceLandscapeGeometry();
+      if (this.touch) this.touch.reset();
+      this.app.fitStage();
+      this.updateOrientation(true);
+      this.render();
+      if (showNote) this.showToast(this.forceDir === 'right' ? '已强制横屏：请把手机顺时针转过去（顶部朝右）。' : '已强制横屏：请把手机逆时针转过去（顶部朝左）。', 'info');
+      if (this._pausedByPortrait && this.game.state === 'paused') {
+        this._pausedByPortrait = false;
+        this.game.resume();
+      }
+    }
+
+    setForceDirection(dir) {
+      if (!this.forceLandscape) return;
+      this.forceDir = dir === 'right' ? 'right' : 'left';
+      this.applyForceLandscapeGeometry();
+      if (this.touch) this.touch.reset();
+      this.app.fitStage();
+      this.render();
+      this.showToast(this.forceDir === 'right' ? '横屏方向：顶部朝右（顺时针）。' : '横屏方向：顶部朝左（逆时针）。', 'info');
+    }
+
+    disableForceLandscape() {
+      if (!this.forceLandscape) return;
+      this.forceLandscape = false;
+      document.body.classList.remove('force-landscape'); this.root.classList.remove('force-landscape');
+      delete document.body.dataset.vlDir; delete this.root.dataset.vlDir;
+      const st = document.documentElement.style;
+      for (const k of ['--vl-left', '--vl-top', '--vl-width', '--vl-height']) st.removeProperty(k);
+      if (this.touch) this.touch.reset();
+      this.app.fitStage();
+      this.updateOrientation(true);
+      this.render();
+    }
+
+    syncForceLandscapeWithViewport() {
+      if (!this.forceLandscape) return;
+      if (window.innerHeight <= window.innerWidth * 1.04) { this.disableForceLandscape(); return; }
+      this.applyForceLandscapeGeometry();
+    }
+
+    copyPageUrl() {
+      const url = location.origin + location.pathname;
+      const done = () => this.showToast('网址已复制。请粘贴到手机系统浏览器（Chrome / 手机浏览器）打开。', 'info');
+      const legacy = () => {
+        let ta = null;
+        try {
+          ta = document.createElement('textarea'); ta.value = url; ta.setAttribute('readonly', '');
+          ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+          document.body.appendChild(ta); ta.focus(); ta.select();
+          if (document.execCommand('copy')) done(); else this.showToast('复制失败：请点右上角「…」→「在浏览器打开」。', 'warn');
+        } catch (err) { this.showToast('复制失败：请长按地址栏手动复制网址。', 'warn'); }
+        if (ta) ta.remove();
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done).catch(legacy);
+      else legacy();
+    }
+
+    isPortraitRaw() { return !this.forceLandscape && window.innerHeight > window.innerWidth * 1.04; }
 
     updateOrientation(force) {
       if (!this.root) return false;
@@ -338,7 +463,7 @@
       this.rotate.classList.toggle('hidden', !p || this.launchOpen);
       if (p) {
         this.touch.reset();
-        if (this.game.state === 'wave') this.game.pause();
+        if (this.game.state === 'wave') { this._pausedByPortrait = true; this.game.pause(); }
       }
       this.touchEl.classList.toggle('hidden', p || this.game.state !== 'wave');
       return true;
@@ -346,6 +471,7 @@
 
     onState(state, game) {
       this.lastState = state;
+      if (state === 'wave') this._pausedByPortrait = false;
       if (this.modalOpen) this.closeModal();
       if (state !== 'wave') this.touch && this.touch.reset();
       if (state === 'guardprep' && this.prevState !== 'guardprep') this.guardTab = 'lines';
@@ -393,6 +519,11 @@
       if (act === 'fullscreen') { if (this.app.toggleFullscreen) this.app.toggleFullscreen(); setTimeout(() => { if (this.screenType === 'home' || this.screenType === 'paused') this.render(); }, 320); return; }
       if (act === 'immersiveStart') { this.beginImmersive(); return; }
       if (act === 'immersiveSkip') { this.skipLaunchGate(); return; }
+      if (act === 'forceLandscape') { this.enableForceLandscape(d.dir || 'left', true); return; }
+      if (act === 'flipLandscape') { this.setForceDirection(this.forceDir === 'left' ? 'right' : 'left'); return; }
+      if (act === 'exitForceLandscape') { this.disableForceLandscape(); return; }
+      if (act === 'immersiveRetry') { this.retryImmersive(); return; }
+      if (act === 'copyLink') { this.copyPageUrl(); return; }
       if (act === 'closeModal') { this.closeModal(); return; }
       if (act === 'char') { app.selectedChar = d.id; app.syncSelections(); this.render(); return; }
       if (act === 'diff') { app.selectedDiff = d.id; app.syncSelections(); this.render(); return; }
@@ -573,7 +704,7 @@
           <div class="m-pause-head"><span class="m-kicker">林间小憩</span><h2>冒险已暂停</h2>${run ? `<p>第 ${run.wave} 波 · ${esc(run.character.name)} · 生命 ${Math.ceil(run.hp)}/${run.maxHp}</p>` : ''}</div>
           <div class="m-pause-actions"><button class="m-btn primary" type="button" data-mact="resume">继续冒险 <i>→</i></button><button class="m-btn" type="button" data-mact="guide">玩法指南</button></div>
           <div class="m-settings">
-            <button class="m-pill" type="button" data-mact="pauseSound">声音：${sound}</button><button class="m-pill" type="button" data-mact="quality">画质：${prof}</button><button class="m-pill" type="button" data-mact="fullscreen">${this.isFullscreen() ? '退出全屏' : '全屏模式'}</button><button class="m-pill" type="button" data-mact="lefty">操作：${lefty}</button><button class="m-pill" type="button" data-mact="stick">摇杆：${stick}</button>
+            <button class="m-pill" type="button" data-mact="pauseSound">声音：${sound}</button><button class="m-pill" type="button" data-mact="quality">画质：${prof}</button><button class="m-pill" type="button" data-mact="fullscreen">${this.isFullscreen() ? '退出全屏' : '全屏模式'}</button><button class="m-pill" type="button" data-mact="lefty">操作：${lefty}</button><button class="m-pill" type="button" data-mact="stick">摇杆：${stick}</button>${this.forceLandscape ? `<button class="m-pill" type="button" data-mact="flipLandscape">横屏方向：${this.forceDir === 'left' ? '左' : '右'}</button><button class="m-pill" type="button" data-mact="exitForceLandscape">退出强制横屏</button>` : ''}
           </div>
           ${confirm}
           <div class="m-pause-foot"><button class="m-linkbtn" type="button" data-mact="abandonAsk">回到营地</button><span>画质只影响清晰度与粒子，不影响战斗数值。</span></div>

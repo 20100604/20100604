@@ -473,3 +473,52 @@ body.mobile #stage { pointer-events: none; }
   .ml-note { font-size: 9.5px; line-height: 1.35; }
   .m-launch { gap: 4px; }
 }
+
+/* =========================================================
+   v3.3.0 强制横屏（给锁竖屏的 App 内置浏览器兜底）
+   浏览器不给 screen.orientation.lock 时，把整个画面旋转 90°；
+   用户把手机横过来即可看到正向的横屏游戏。触控坐标在 JS 中换算。
+   ========================================================= */
+body.force-landscape #viewport,
+body.force-landscape #mobile-root {
+  position: fixed !important; inset: auto !important;
+  left: var(--vl-left, 100vw) !important; top: var(--vl-top, 0px) !important;
+  width: var(--vl-width, 100vh) !important; height: var(--vl-height, 100vw) !important;
+  transform-origin: top left !important;
+}
+body.force-landscape[data-vl-dir="left"] #viewport,
+body.force-landscape[data-vl-dir="left"] #mobile-root { transform: rotate(90deg) !important; }
+body.force-landscape[data-vl-dir="right"] #viewport,
+body.force-landscape[data-vl-dir="right"] #mobile-root { transform: rotate(-90deg) !important; }
+
+.m-rotate { gap: 8px; padding: 18px 24px; overflow-y: auto; }
+.m-rotate .mr-icon { font-size: 46px; }
+.m-rotate b { font-size: 30px; line-height: 1.15; }
+.m-rotate > span { display: block; max-width: 330px; font-size: 13px; line-height: 1.55; }
+.m-rotate .mr-actions { width: min(330px, 86vw); display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.mr-force {
+  min-height: 46px; padding: 8px 16px; border-radius: 14px;
+  background: linear-gradient(135deg, #a4f5c8, #5fc9a5); color: #03261e;
+  font-size: 16px; font-weight: 900; letter-spacing: .5px;
+  box-shadow: 0 8px 24px -14px rgba(128, 240, 192, .95);
+}
+.mr-force.alt { min-height: 40px; font-size: 13.5px; font-weight: 800; color: #c9f6e2; background: rgba(122, 197, 170, .12); border: 1px solid rgba(126, 240, 189, .45); box-shadow: none; }
+.mr-force:active { transform: scale(.98); }
+.m-rotate .mr-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 16px; }
+.mr-link { padding: 8px 4px; color: #9ecbbb; font-size: 12px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.m-rotate .mr-note { display: block; max-width: 330px; margin-top: 9px; color: #78a79a; font-size: 10.5px; line-height: 1.55; text-align: left; }
+
+/* 强制横屏后物理视口宽高与本地画面宽高互换：把这些 vw/vh 写成相反方向。 */
+body.force-landscape .mh-left { max-width: 47vh; }
+body.force-landscape .mh-bar { width: clamp(108px, 18vh, 190px); }
+body.force-landscape .mh-center { width: min(240px, 30vh); }
+body.force-landscape .mh-mech { max-width: 46vh; }
+body.force-landscape .m-boss { width: min(380px, 50vh); }
+body.force-landscape .m-guard { width: min(420px, 54vh); }
+body.force-landscape .m-home-copy h1 { font-size: clamp(36px, 10vw, 56px); }
+body.force-landscape .m-offer { flex-basis: clamp(218px, 31vh, 275px); }
+body.force-landscape .m-pause-panel { width: min(700px, 95vh); max-height: 96vw; }
+body.force-landscape .m-end-panel { width: min(680px, 96vh); max-height: 97vw; }
+body.force-landscape .m-banner { max-width: 80vh; }
+body.force-landscape .m-toast { max-width: min(400px, 72vh); }
+body.force-landscape .m-modal-panel { width: min(920px, 96vh); height: 94vw; max-height: 650px; height: min(94vw, 650px); }
