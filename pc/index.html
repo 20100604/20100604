@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#07191b">
+  <meta name="description" content="芽斗士：萤野狂潮 v4.0.0-preview1 萤野临境 —— 8 位芽斗士、32 把武器、八首场景音乐、八种灵光机制与可切换的 3D 第一人称冒险视角。">
+  <title>芽斗士：萤野狂潮</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Ccircle%20cx='32'%20cy='35'%20r='24'%20fill='%2383e9b8'%20stroke='%23061713'%20stroke-width='5'/%3E%3Cpath%20d='M32%2013%20Q20%201%209%2011%20Q20%2019%2032%2013Z'%20fill='%23b9f36d'%20stroke='%23061713'%20stroke-width='4'/%3E%3Cpath%20d='M32%2013%20Q44%201%2055%2011%20Q44%2019%2032%2013Z'%20fill='%23b9f36d'%20stroke='%23061713'%20stroke-width='4'/%3E%3Ccircle%20cx='24'%20cy='34'%20r='4'%20fill='%23061713'/%3E%3Ccircle%20cx='41'%20cy='34'%20r='4'%20fill='%23061713'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css?v=4.0.0-preview1">
+</head>
+<body>
+  <div id="viewport">
+    <div id="stage">
+      <canvas id="game-canvas" width="1600" height="900" aria-label="芽斗士：萤野狂潮 游戏画面"></canvas>
+      <canvas id="game-canvas-3d" class="hidden" width="1600" height="900" aria-label="芽斗士：萤野狂潮 3D 第一人称画面"></canvas>
+      <canvas id="view3d-overlay" class="hidden" width="1600" height="900" aria-hidden="true"></canvas>
+
+      <!-- ================= 战斗 HUD ================= -->
+      <div id="hud" class="hidden" aria-live="off">
+        <div class="hud-top">
+          <div class="hud-player glass-dark">
+            <div class="hud-avatar" id="hud-avatar"></div>
+            <div class="hud-vitals">
+              <div class="hud-name-row">
+                <span id="hud-name" class="hud-name">阿芽</span>
+                <span id="hud-level" class="hud-level">Lv.1</span>
+                <span id="hud-wave-kills" class="hud-kills">击败 0</span>
+                <span id="hud-shield" class="hud-shield hidden"></span>
+              </div>
+              <div class="bar hp-bar"><div id="hud-hp-fill" class="bar-fill"></div><span id="hud-hp-text" class="bar-text">100 / 100</span></div>
+              <div class="bar xp-bar"><div id="hud-xp-fill" class="bar-fill"></div><span id="hud-xp-text" class="bar-text">灵光 0 / 22</span></div>
+            </div>
+            <div class="hud-gold" title="灵砂：在补给站购买装备"><span class="coin-dot"></span><b id="hud-gold">12</b></div>
+            <div id="hud-crystals" class="hud-crystals hidden" title="灵晶：在守卫整备中升级防线、修复或建造防护塔"><span class="gem-dot">◆</span><span>灵晶</span><b id="hud-crystal-count">0</b></div>
+          </div>
+          <div class="hud-center glass-dark">
+            <div class="hud-wave-line">
+              <span id="hud-wave">第 1 波</span><span class="hud-wave-div">/</span><span id="hud-wave-total" class="hud-wave-total">20</span>
+              <span id="hud-biome" class="biome-tag">萤光草甸</span>
+              <span id="hud-hazard" class="hazard-tag hidden"></span>
+            </div>
+            <div id="hud-timer" class="hud-timer">00:18</div>
+            <div class="bar wave-bar"><div id="hud-wave-fill" class="bar-fill"></div></div>
+          </div>
+          <div class="hud-actions">
+            <button id="btn-hud-build" class="icon-btn" type="button" title="构筑总览" aria-label="构筑总览">册</button>
+            <button id="btn-hud-sound" class="icon-btn" type="button" title="音效开关" aria-label="音效开关">♪</button>
+            <button id="btn-pause" class="icon-btn" type="button" title="暂停 (Esc)" aria-label="暂停">Ⅱ</button>
+          </div>
+        </div>
+
+        <div id="boss-bar" class="boss-bar hidden">
+          <div class="boss-title">
+            <span class="boss-mark">☠</span><span id="boss-name">腐冠巨像</span>
+            <span class="boss-sub">首领</span>
+            <span id="boss-hp-text" class="boss-hp-text"></span>
+          </div>
+          <div class="boss-track"><div id="boss-fill" class="boss-fill"></div></div>
+        </div>
+
+        <div id="hud-guard" class="hud-guard hidden">
+          <div class="hg-core-row"><span class="hg-core-mark">灵种</span><div class="hg-bar"><i id="hud-core-fill"></i></div><b id="hud-core-text">1500</b></div>
+          <div id="hud-guard-lines" class="hg-lines"></div>
+        </div>
+
+        <div class="hud-bottom-left">
+          <div id="hud-inventory" class="hud-inventory"></div>
+          <div id="hud-items" class="hud-items"></div>
+          <div id="hud-mechanics" class="hud-mechanics hidden"></div>
+        </div>
+
+        <div id="dash-pill" class="dash-pill ready">
+          <span class="dash-key">空格</span><span class="dash-label">灵闪</span><span id="dash-text">就绪</span>
+          <i id="dash-bar"></i>
+        </div>
+
+        <div id="wave-banner" class="wave-banner" aria-live="polite">
+          <span id="banner-kicker" class="banner-kicker">WAVE 01</span>
+          <h2 id="banner-title">第 1 波</h2>
+          <p id="banner-sub">萤光草甸</p>
+        </div>
+      </div>
+
+      <!-- ================= 标题画面 ================= -->
+      <section id="screen-home" class="screen screen-home active">
+        <div class="home-left">
+          <div class="eyebrow"><i></i> 原创新作 · 俯视角波次生存</div>
+          <div class="logo-wrap">
+            <h1 class="logo-cn" aria-label="芽斗士"><span>芽</span><span>斗</span><span>士</span><i class="logo-sprout" aria-hidden="true"><b></b><b></b></i></h1>
+            <div class="logo-sub">
+              <span class="logo-line"></span>
+              <span class="logo-cn2">萤野狂潮</span>
+              <span class="logo-en">BUD KNIGHTS · GLOWFIELD HORDE</span>
+            </div>
+          </div>
+          <p class="home-tagline">在萤火与原野之间，<br><strong>守住最后一颗种子。</strong></p>
+          <p class="home-desc">移动、灵闪、自动攻击。在五幅世界的掩体之间穿梭，收集灵光与灵砂，把奇奇怪怪的装备塞满口袋，撑过二十波，击败凋零之王。</p>
+          <div class="home-actions">
+            <button id="btn-start" class="btn btn-primary btn-xl" type="button"><span class="btn-spark">✦</span><span>开始冒险</span><span class="btn-arrow">→</span></button>
+            <div class="home-secondary">
+              <button id="btn-guard" class="btn btn-ghost btn-guard-entry" type="button">守卫灵种</button>
+              <button id="btn-codex" class="btn btn-ghost" type="button">冒险图鉴</button>
+              <button id="btn-guide" class="btn btn-ghost" type="button">玩法指南</button>
+              <button id="btn-home-sound" class="btn btn-ghost" type="button">♪ 声音：开</button>
+            </div>
+          </div>
+          <div class="home-hints">
+            <span><kbd>WASD</kbd> 移动</span>
+            <span><kbd>空格</kbd> 灵闪</span>
+            <span><kbd>自动</kbd> 瞄准攻击</span>
+          </div>
+        </div>
+        <div class="home-right">
+          <div class="record-card glass-dark">
+            <div class="record-top"><span>冒险手记</span><i>FIELD NOTES · 01</i></div>
+            <div class="record-best"><span>最远抵达</span><strong id="home-best-wave">尚未启程</strong></div>
+            <div class="record-grid">
+              <div><b id="home-wins">0</b><span>凯旋次数</span></div>
+              <div><b id="home-runs">0</b><span>出发次数</span></div>
+              <div><b id="home-kills">0</b><span>累计击败</span></div>
+            </div>
+            <div class="record-foot"><i></i> 每一次出发，都会在萤野留下新的叶印。</div>
+            <div class="record-guard"><span>三垣守卫</span><b id="home-guard-best">尚未启程</b><i>✦</i></div>
+          </div>
+        </div>
+        <div class="home-footer"><span>芽斗士：萤野狂潮</span><span>v4.0.0-preview1 · 萤野临境</span></div>
+      </section>
+
+      <!-- ================= 角色与难度选择 ================= -->
+      <section id="screen-setup" class="screen screen-setup">
+        <div class="setup-shell">
+          <header class="setup-header">
+            <button id="btn-setup-back" class="btn btn-quiet" type="button">← 回到营地</button>
+            <div class="setup-title"><span class="kicker" id="setup-kicker">准备出发</span><h2>选择你的芽斗士</h2></div>
+            <div class="setup-head-actions">
+              <button id="btn-setup-codex" class="btn btn-quiet" type="button">冒险图鉴</button>
+              <button id="btn-setup-guide" class="btn btn-quiet" type="button">玩法指南</button>
+            </div>
+          </header>
+          <div class="expedition-row">
+            <div class="expedition-group">
+              <span class="expedition-label">难度</span>
+              <div id="difficulty-options" class="difficulty-options"></div>
+            </div>
+            <i class="expedition-divider"></i>
+            <div class="expedition-group map-group">
+              <span class="expedition-label">世界</span>
+              <div id="map-options" class="map-options"></div>
+              <div id="guard-map-pick" class="guard-map-pick"><span>三</span><div><b>三垣圣庭</b><i>三环防线 · 八塔基 · 15 波守卫战</i></div></div>
+            </div>
+          </div>
+          <div class="expedition-detail">
+            <span><i>难度</i><b id="diff-desc"></b></span>
+            <span><i>世界</i><b id="map-desc"></b></span>
+          </div>
+          <div id="character-grid" class="character-grid"></div>
+          <footer class="setup-footer">
+            <div class="setup-picked"><span>已选择</span><b id="setup-picked-name">阿芽</b><i>·</i><span id="setup-picked-weapon">星弹枪</span><i>·</i><span id="setup-picked-diff">新芽</span><i>·</i><span class="picked-map">世界：<b id="setup-picked-map">萤光草甸</b></span></div>
+            <div class="setup-footer-tip">武器会自动攻击，你只需专心走位。</div>
+            <button id="btn-embark" class="btn btn-primary btn-xl" type="button"><span id="btn-embark-label">踏入萤野</span><span class="btn-arrow">→</span></button>
+          </footer>
+        </div>
+      </section>
+
+      <!-- ================= 商店 ================= -->
+      <section id="screen-shop" class="screen screen-shop">
+        <div class="shop-shell">
+          <header class="shop-header">
+            <div class="shop-title">
+              <span class="kicker">篝火补给 · 第 <b id="shop-cleared">1</b> 波完成</span>
+              <h2>森间补给站 <small>为第 <b id="shop-next">2</b> 波整装待发</small></h2>
+            </div>
+            <div id="shop-summary" class="shop-summary"></div>
+            <div class="shop-gold"><span class="coin-dot large"></span><span>持有灵砂</span><b id="shop-gold">0</b></div>
+          </header>
+          <div class="shop-body">
+            <main class="shop-main">
+              <div class="shop-shelf-head">
+                <span>今日货架</span>
+                <div class="shop-shelf-tools">
+                  <span class="shop-tip">点击商品购买 · 两把同名同品质武器自动合成</span>
+                  <button id="btn-shop-build" class="mini-build-btn" type="button">构筑总览</button>
+                </div>
+              </div>
+              <div id="shop-cards" class="shop-cards"></div>
+              <div class="shop-toolbar">
+                <div class="shop-inventory">
+                  <div class="mini-label"><span>装备栏</span><b id="shop-inv-count">1 / 6</b></div>
+                  <div id="shop-inventory" class="shop-inv-slots"></div>
+                </div>
+                <div class="shop-toolbar-actions">
+                  <button id="btn-heal" class="btn btn-ghost shop-tool" type="button"><span id="heal-label">药草茶 · +25% 生命</span><b id="heal-price">5</b></button>
+                  <button id="btn-reroll" class="btn btn-ghost shop-tool" type="button"><span>刷新货架</span><b id="reroll-price">2</b></button>
+                  <button id="btn-next-wave" class="btn btn-primary shop-next" type="button"><span id="next-wave-label">前往下一波</span><span class="btn-arrow">→</span></button>
+                </div>
+              </div>
+            </main>
+            <aside class="shop-side glass-dark">
+              <div class="side-head"><span>芽斗士状态</span><span id="shop-level" class="side-level">Lv.1</span></div>
+              <div id="shop-stats" class="side-stats"></div>
+              <div class="side-res-head"><span>奇物共鸣</span><span>点击套系设为祈愿</span></div>
+              <div id="shop-resonance" class="shop-resonance"></div>
+              <div class="side-items-head"><span>奇物袋</span><b id="shop-items-count">0 件</b></div>
+              <div id="shop-items" class="shop-items"></div>
+              <div class="side-footer">点击共鸣条目祈愿，之后刷新的货架必出该套系奇物。<br>药草茶每间补给站限购一次；悬停可查看详情。</div>
+            </aside>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 守卫模式 · 整备阶段 ================= -->
+      <section id="screen-guard" class="screen screen-guard">
+        <div class="guard-shell">
+          <header class="guard-header">
+            <div class="guard-heading">
+              <span class="kicker">三垣守卫 · 整备阶段</span>
+              <h2>布防圣庭 <small>第 <b id="guard-wave">1</b> / 15 波</small></h2>
+              <p id="guard-sub">守住灵种，撑过十五波敌潮。</p>
+            </div>
+            <div class="guard-top-actions">
+              <div class="guard-res"><span class="gem-dot">◆</span><span>灵晶</span><b id="guard-crystals">20</b></div>
+              <button id="btn-guard-build" class="btn btn-ghost mini-guard-btn" type="button">构筑总览</button>
+            </div>
+          </header>
+          <div class="guard-main">
+            <div class="guard-lines-wrap">
+              <div class="guard-sec-title"><h3>三垣防线</h3><span>三道防线一道比一道强 · 升级立即回满耐久 · 波末未破者复愈 10%，已破者以 25% 重立</span></div>
+              <div id="guard-lines" class="guard-lines"></div>
+            </div>
+            <aside class="guard-side">
+              <div class="guard-threat">
+                <span class="kicker">下一波 · 敌潮预告</span>
+                <div id="guard-threat" class="guard-threat-body"></div>
+              </div>
+              <button id="btn-guard-shop" class="btn btn-ghost guard-shop-btn" type="button"><span>补给站</span><small>装备 / 奇物 / 药草茶</small></button>
+            </aside>
+          </div>
+          <div class="guard-tower-wrap">
+            <div class="guard-sec-title"><h3>防护塔</h3><span>先选塔种，再点击空塔基；点击已建塔升级，灵晶可在整备中随时分配</span></div>
+            <div class="guard-tower-row">
+              <div id="guard-tower-shop" class="guard-tower-shop"></div>
+              <div id="guard-slots" class="guard-slots"></div>
+            </div>
+            <div class="guard-codex">
+              <div class="gc-item" style="--gc:#ffbd86"><span class="gc-glyph">凿</span><div><b>凿垣甲虫</b><i>对防线造成约两倍伤害，优先集火。</i></div></div>
+              <div class="gc-item" style="--gc:#a4c1ff"><span class="gc-glyph">越</span><div><b>越垣蛾</b><i>越过第一道完好防线，直取下一环。</i></div></div>
+              <div class="gc-item" style="--gc:#ffe08a"><span class="gc-glyph">晶</span><div><b>窃晶虫</b><i>抢走地上灵晶后逃向城门，击杀可夺回。</i></div></div>
+              <div class="gc-item" style="--gc:#d9a9ff"><span class="gc-glyph">王</span><div><b>攻城首领</b><i>第 5 / 10 / 15 波降临：冲撞、蚀环、吞晶。</i></div></div>
+            </div>
+          </div>
+          <footer class="guard-footer">
+            <div id="guard-hint" class="guard-footer-tip">整备阶段不会计时；准备好后再迎击下一波。战斗中无法建造新塔。</div>
+            <button id="btn-guard-start" class="btn btn-primary guard-start-btn" type="button"><span id="guard-start-label">迎击第 1 波</span><span class="btn-arrow">→</span></button>
+          </footer>
+        </div>
+      </section>
+
+      <!-- ================= 灵光升级 ================= -->
+      <section id="screen-levelup" class="screen screen-levelup">
+        <div class="levelup-shell">
+          <div class="levelup-head">
+            <span class="kicker">等级提升 · Lv.<b id="levelup-level">2</b></span>
+            <h2>灵光乍现</h2>
+            <p><span id="levelup-subtitle">从三枚灵光中，选择一项赠予你的芽斗士。</span><span id="levelup-pending" class="levelup-pending"></span></p>
+          </div>
+          <div id="levelup-cards" class="levelup-cards"></div>
+          <div class="levelup-tip">按 <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> 也可以快速选择</div>
+        </div>
+      </section>
+
+      <!-- ================= 暂停 ================= -->
+      <section id="screen-pause" class="screen screen-pause">
+        <div class="pause-panel glass-strong">
+          <span class="kicker">林间小憩</span>
+          <h2>冒险已暂停</h2>
+          <p class="pause-sub">深呼吸一下，远方的虫鸣还在等你。</p>
+          <div class="pause-controls">
+            <div><kbd>W A S D</kbd><span>移动</span></div>
+            <div><kbd>空格 / Shift</kbd><span>灵闪（短暂无敌）</span></div>
+            <div><kbd>Esc / P</kbd><span>暂停 / 继续</span></div>
+            <div><kbd>V</kbd><span>2D / 3D 第一人称</span></div>
+            <div><kbd>鼠标左键</kbd><span>购买与选择</span></div>
+          </div>
+          <div class="pause-actions">
+            <button id="btn-resume" class="btn btn-primary" type="button">继续冒险</button>
+            <button id="btn-pause-build" class="btn btn-ghost" type="button">构筑总览</button>
+            <button id="btn-pause-guide" class="btn btn-ghost" type="button">玩法指南</button>
+            <button id="btn-pause-sound" class="btn btn-ghost" type="button">♪ 声音：开</button>
+            <button id="btn-pause-quality" class="btn btn-ghost" type="button" title="切换渲染精度、环境粒子与光影层；不影响战斗数值">画质：高</button>
+            <button id="btn-pause-view" class="btn btn-ghost" type="button" title="冒险中切换 2D 俯视与 3D 第一人称；快捷键 V">视角：2D 俯视</button>
+            <button id="btn-abandon" class="btn btn-quiet danger" type="button">撤回营地</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 结算 ================= -->
+      <section id="screen-end" class="screen screen-end">
+        <div id="end-shell" class="end-shell">
+          <div id="end-mark" class="end-mark">✦</div>
+          <span id="end-kicker" class="kicker">冒险结算</span>
+          <h2 id="end-title">凯旋</h2>
+          <p id="end-sub" class="end-sub"></p>
+          <div class="end-content">
+            <div id="end-character" class="end-character"></div>
+            <div id="end-stats" class="end-stats"></div>
+          </div>
+          <div class="end-actions">
+            <button id="btn-retry" class="btn btn-primary btn-xl hidden" type="button">重试本波</button>
+            <button id="btn-again" class="btn btn-primary btn-xl" type="button">再战一场</button>
+            <button id="btn-change" class="btn btn-ghost" type="button">更换芽斗士</button>
+            <button id="btn-home" class="btn btn-ghost" type="button">回到营地</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 玩法指南 ================= -->
+      <div id="guide-modal" class="modal-layer hidden" role="dialog" aria-modal="true" aria-labelledby="guide-title">
+        <div class="guide-panel glass-strong">
+          <button class="modal-close" type="button" data-close-guide aria-label="关闭玩法指南">×</button>
+          <div class="guide-head">
+            <span class="kicker">萤野生存手册</span>
+            <h2 id="guide-title">给新芽斗士的指南</h2>
+            <p>别担心，武器会自己瞄准。你只要活下来，然后变强。</p>
+          </div>
+          <div id="guide-sections" class="guide-grid"></div>
+          <div class="guide-bottom">
+            <div class="guide-keys">
+              <h3>操作</h3>
+              <div id="guide-controls"></div>
+            </div>
+            <button class="btn btn-primary" type="button" data-close-guide>记住了，出发！</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= 冒险图鉴 ================= -->
+      <div id="codex-modal" class="modal-layer hidden" role="dialog" aria-modal="true" aria-labelledby="codex-title">
+        <div class="codex-panel glass-strong">
+          <button class="modal-close" type="button" data-close-codex aria-label="关闭冒险图鉴">×</button>
+          <div class="codex-head">
+            <div class="codex-heading">
+              <span class="kicker">萤野手记 · 第二卷</span>
+              <h2 id="codex-title">冒险图鉴</h2>
+              <p id="codex-sub">武器、奇物与五幅世界的完整档案。</p>
+            </div>
+            <div class="codex-tabs" role="tablist" aria-label="图鉴分类">
+              <button class="codex-tab active" type="button" role="tab" data-codex-tab="weapons">武器 <b data-codex-count="weapons">18</b></button>
+              <button class="codex-tab" type="button" role="tab" data-codex-tab="items">奇物 <b data-codex-count="items">51</b></button>
+              <button class="codex-tab" type="button" role="tab" data-codex-tab="worlds">世界 <b data-codex-count="worlds">5</b></button>
+            </div>
+          </div>
+          <div id="codex-body" class="codex-body"></div>
+        </div>
+      </div>
+
+      <!-- ================= 本局构筑总览 ================= -->
+      <div id="build-modal" class="modal-layer hidden" role="dialog" aria-modal="true" aria-labelledby="build-title">
+        <div class="build-panel glass-strong">
+          <button class="modal-close" type="button" data-close-build aria-label="关闭构筑总览">×</button>
+          <div class="build-head">
+            <div class="build-heading">
+              <span class="kicker">本局构筑 · 行囊剖面</span>
+              <h2 id="build-title">行囊与共鸣</h2>
+              <p id="build-sub">当前武器、奇物和套系祈愿一览。</p>
+            </div>
+            <div id="build-meta" class="build-meta"></div>
+          </div>
+          <div id="build-body" class="build-body"></div>
+        </div>
+      </div>
+
+      <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <noscript>
+    <div class="noscript">需要启用 JavaScript 才能游玩《芽斗士：萤野狂潮》。</div>
+  </noscript>
+
+  <script src="vendor/three.min.js?v=4.0.0-preview1"></script>
+  <script src="js/data.js?v=4.0.0-preview1"></script>
+  <script src="js/audio.js?v=4.0.0-preview1"></script>
+  <script src="js/game.js?v=4.0.0-preview1"></script>
+  <script src="js/render.js?v=4.0.0-preview1"></script>
+  <script src="js/view3d.js?v=4.0.0-preview1"></script>
+  <script src="js/ui.js?v=4.0.0-preview1"></script>
+</body>
+</html>
