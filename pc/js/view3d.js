@@ -546,6 +546,17 @@
           this.weaponGroup.add(mesh(new THREE.SphereGeometry(0.07, 6, 4), basicMat('#fff1a8', 0.95), 0.01, 0.06, -0.75));
           this.weaponGroup.add(mesh(new THREE.TorusGeometry(0.14, 0.025, 5, 12), lamMat('#c9ff9a'), 0.13, 0.13, -0.18)).rotation.y = 0.6;
         }
+        // v3.6：第一人称视模不再只有武器——加上随角色配色的叶袖与托枪的小手，并把袖扣做成会发光的小露珠。
+        const palette = run.character.palette || {};
+        const sleeveMat = lamMat(palette.dark || '#347d70');
+        const handMat = lamMat(palette.light || '#d7ffd9');
+        const armL = mesh(new THREE.CylinderGeometry(0.04, 0.075, 0.42, 7), sleeveMat, -0.3, -0.39, -0.28, 1, 1, 0.8);
+        armL.rotation.z = -0.65; armL.rotation.x = 1.15; this.weaponGroup.add(armL);
+        const armR = mesh(new THREE.CylinderGeometry(0.035, 0.065, 0.36, 7), sleeveMat, 0.15, -0.36, -0.22, 1, 1, 0.8);
+        armR.rotation.z = 0.42; armR.rotation.x = 1.1; this.weaponGroup.add(armR);
+        this.weaponGroup.add(mesh(new THREE.SphereGeometry(0.085, 7, 5), handMat, -0.075, -0.08, 0.07, 1.15, 0.85, 1));
+        this.weaponGroup.add(mesh(new THREE.SphereGeometry(0.07, 7, 5), handMat, 0.1, -0.09, 0.03, 1.1, 0.8, 1));
+        this.weaponGroup.add(mesh(new THREE.SphereGeometry(0.025, 5, 4), basicMat(palette.accent || '#ffd36a', 0.95), -0.2, -0.12, 0.1));
       }
       this.weaponGroup.visible = this.game.state === 'wave';
       const bob = Math.sin((this.game.run.player.walkT || 0) * 11) * 0.012;

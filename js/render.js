@@ -1916,6 +1916,10 @@
       g.scale(s, s);
       g.lineCap = 'round';
       g.lineJoin = 'round';
+      // v3.6 角色微动画：以脚底为轴的呼吸摇摆 + 偶发眨眼（只改绘制，不改命中框）。
+      const idleT = t * 1.8 + ((ch.id && ch.id.charCodeAt(0)) || 0);
+      const blink = Math.abs(Math.sin(t * 0.83 + ((ch.id && ch.id.charCodeAt(1)) || 0) * 0.7)) > 0.992 ? 0.16 : 1;
+      g.translate(0, 20); g.rotate(Math.sin(idleT) * 0.018); g.translate(0, -20);
 
       // 影子
       g.fillStyle = 'rgba(0,0,0,.34)';
@@ -1994,11 +1998,13 @@
       // 眼睛（随视线轻微移动）
       const ex = gx * 2.5, ey = gy * 2.1;
       g.fillStyle = '#061612';
-      ellipse(g, -7 + ex, -2 + ey, 3.35, 4.9); g.fill();
-      ellipse(g, 7 + ex, -2 + ey, 3.35, 4.9); g.fill();
+      ellipse(g, -7 + ex, -2 + ey, 3.35, 4.9 * blink); g.fill();
+      ellipse(g, 7 + ex, -2 + ey, 3.35, 4.9 * blink); g.fill();
       g.fillStyle = '#fff';
-      circle(g, -8.1 + ex, -4 + ey, 1.3); g.fill();
-      circle(g, 5.9 + ex, -4 + ey, 1.3); g.fill();
+      if (blink > 0.5) {
+        circle(g, -8.1 + ex, -4 + ey, 1.3); g.fill();
+        circle(g, 5.9 + ex, -4 + ey, 1.3); g.fill();
+      }
       if (ch.id === 'ying') {
         g.fillStyle = '#fff4b3'; circle(g, -5.9 + ex, 0.1 + ey, 0.8); g.fill(); circle(g, 8.1 + ex, 0.1 + ey, 0.8); g.fill();
       }
