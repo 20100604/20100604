@@ -657,9 +657,14 @@
       const chars = B.CHARACTERS.map(c => `<button class="m-pick m-char ${c.id === ch.id ? 'on' : ''}" type="button" data-mact="char" data-id="${c.id}"><span class="m-char-art">${B.avatarSvg(c)}</span><span class="m-char-info"><b>${esc(c.name)}<em>${esc(c.title || c.badge || '')}</em></b><span class="m-char-stats">${statsHtml(c.stats)}</span></span></button>`).join('');
       const diffs = B.DIFFICULTIES.map(d => `<button class="m-pick ${d.id === diff.id ? 'on' : ''}" type="button" data-mact="diff" data-id="${d.id}"><b>${esc(d.name)}</b><small>${esc(d.tag || '')}</small></button>`).join('');
       const maps = guard ? '' : `<section class="m-setup-group"><label>世界</label><div class="m-pick-row">${B.MAP_IDS.map(id => { const b = B.BIOMES[id]; return `<button class="m-pick ${id === app.selectedMap ? 'on' : ''}" type="button" data-mact="map" data-id="${id}"><b>${esc(b.name)}</b><small>${esc((b.subtitle || '').split(' · ')[0])}</small></button>`; }).join('')}</div></section>`;
-      const traitText = ch.trait ? `角色特性 · ${ch.trait.name}：${ch.trait.desc}` : '';
-      const skillText = ch.skill ? `专属技能 · ${ch.skill.name}（技能钮，${ch.skill.cd} 秒）：${ch.skill.desc}` : '';
-      const hint = (guard ? '守卫整备：进入后先布置防线与防护塔，再迎击敌潮。' : `${ch.style || ''} ${diff.desc || ''}`) + (traitText ? ` ${traitText}` : '') + (skillText ? ` ${skillText}` : '');
+      const hint = guard ? '守卫整备：进入后先布置防线与防护塔，再迎击敌潮。' : `${ch.style || ''} ${diff.desc || ''}`;
+      const chWeapon = B.WEAPON_BY_ID[ch.weapon], chSchool = chWeapon && B.WEAPON_SCHOOLS[chWeapon.school];
+      const chStage = `<div class="m-char-stage" style="--ca:${ch.palette.accent};--cb:${ch.palette.body}">
+        <div class="m-cs-hero"><div class="m-cs-art">${B.avatarSvg(ch)}</div><div><span class="m-kicker">芽斗士档案 · ${esc(ch.title || '')}</span><h3>${esc(ch.name)}</h3><p>${esc(ch.blurb || ch.style || '')}</p><div class="m-cs-stats">${statsHtml(ch.stats)}</div></div></div>
+        ${ch.skill ? `<article class="m-cs-skill active"><div class="m-cs-skill-head"><span>${esc(ch.skill.name.slice(0,1))}</span><div><i>专属主动技能 · F / 技能钮</i><b>${esc(ch.skill.name)}</b></div><em>${ch.skill.cd}s 冷却</em></div><p>${esc(ch.skill.desc)}</p></article>` : ''}
+        ${ch.trait ? `<article class="m-cs-skill passive"><div class="m-cs-skill-head"><span>${esc(ch.trait.name.slice(0,1))}</span><div><i>固有被动技能 · 不可替换</i><b>${esc(ch.trait.name)}</b></div><em>全程生效</em></div><p>${esc(ch.trait.desc)}</p></article>` : ''}
+        <div class="m-cs-weapon"><span>${chWeapon ? B.WEAPON_ICONS[chWeapon.id] || '' : ''}</span><div><i>初始武器</i><b>${esc(chWeapon ? chWeapon.name : '')}</b><small>${esc(chWeapon ? chWeapon.tag : '')}${chSchool ? ' · ' + chSchool.glyph + chSchool.name + '流派' : ''}</small></div></div>
+      </div>`;
       return `<section class="m-page m-setup">
         <header class="m-bar"><button class="m-back" type="button" data-mact="back">‹ 返回</button><div><span class="m-kicker">${guard ? '三垣守卫 · 整备准备' : '准备出发'}</span><b>${guard ? '守卫灵种' : '踏入萤野'}</b></div><span class="m-note">${guard ? (this.orientationPref() === 'portrait' ? '竖屏触控' : '横屏触控') : '20 波 · 最长 90 秒'}</span></header>
         <div class="m-setup-body">
@@ -668,6 +673,7 @@
             <section class="m-setup-group"><label>难度</label><div class="m-pick-row">${diffs}</div></section>
             ${maps}
           </div>
+          ${chStage}
           <p class="m-hint">${esc(hint)}</p>
         </div>
         <footer class="m-foot"><span class="m-selection"><b>${esc(ch.name)}</b> · ${esc(diff.name)} · ${esc(map.name)}</span><button class="m-btn primary" type="button" data-mact="embark">${guard ? '进入守卫整备' : '踏入萤野'} <i>→</i></button></footer>

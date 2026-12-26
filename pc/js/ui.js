@@ -378,31 +378,34 @@
 
     buildChars() {
       this.ui.characterGrid.innerHTML = B.CHARACTERS.map((ch, i) => {
-        const w = B.WEAPON_BY_ID[ch.weapon];
-        const chips = Object.entries(ch.stats).map(([k, v]) => {
-          const m = B.STAT_META[k];
-          return `<span class="trait-chip ${v < 0 ? 'neg' : ''}">${m.name} ${v > 0 ? '+' : ''}${v}${m.unit}</span>`;
-        }).join('');
-        const traitHtml = ch.trait ? `<span class="char-trait"><i>角色特性 · ${ch.trait.name}</i>${ch.trait.desc}</span>` : '';
-        const skillHtml = ch.skill ? `<span class="char-skill"><i>专属技能 · F · ${ch.skill.name}（${ch.skill.cd}秒）</i>${ch.skill.desc}</span>` : '';
-        return `<button type="button" class="char-card" data-char="${ch.id}" aria-pressed="false" title="${ch.blurb}"
-          style="--accent:${ch.palette.accent};--c-body:${ch.palette.body};--c-dark:${ch.palette.dark};--c-light:${ch.palette.light}">
-          <span class="char-glow"></span>
-          <span class="char-top"><span class="char-badge">${ch.badge}</span><span class="char-index">0${i + 1}</span></span>
-          <span class="char-avatar">${avatarSvg(ch)}</span>
-          <span class="char-name"><strong>${ch.name}</strong><em>${ch.title}</em></span>
-          <span class="char-blurb">${ch.blurb}</span>
-          <span class="char-traits">${chips}</span>
-          <span class="char-style"><i>战斗风格</i>${ch.style}</span>
-          ${traitHtml}${skillHtml}
-          <span class="char-weapon">
-            <span class="char-weapon-label">初始武器</span>
-            <span class="char-weapon-icon">${iconOfWeapon(ch.weapon)}</span>
-            <span class="char-weapon-name"><b>${w.name}</b><i>${w.tag}</i></span>
-          </span>
-          <span class="char-check">✓</span>
+        return `<button type="button" class="char-card char-rail-card" data-char="${ch.id}" aria-pressed="false" title="${ch.blurb}" style="--accent:${ch.palette.accent};--c-body:${ch.palette.body};--c-dark:${ch.palette.dark};--c-light:${ch.palette.light}">
+          <span class="char-rail-art">${avatarSvg(ch)}</span>
+          <span class="char-rail-copy"><b>${ch.name}</b><small>${ch.title || ch.badge || ''}</small></span>
+          <span class="char-rail-badge">${ch.badge || ''}</span>
         </button>`;
       }).join('');
+      this.renderCharacterShowcase();
+    }
+
+    renderCharacterShowcase() {
+      const host = document.getElementById('character-showcase');
+      if (!host) return;
+      const ch = B.CHAR_BY_ID[this.selectedChar] || B.CHARACTERS[0];
+      const w = B.WEAPON_BY_ID[ch.weapon], sw = B.WEAPON_SCHOOLS[w.school];
+      const chips = Object.entries(ch.stats).map(([k, v]) => { const m = B.STAT_META[k]; return `<span class="hc-stat"><i>${m.name}</i><b>${v > 0 ? '+' : ''}${v}${m.unit}</b></span>`; }).join('');
+      const sk = ch.skill, tr = ch.trait;
+      host.style.setProperty('--ha', ch.palette.accent || '#ffe29a');
+      host.style.setProperty('--hb', ch.palette.body || '#7ce6a0');
+      host.style.setProperty('--hc', ch.palette.dark || '#175844');
+      host.innerHTML = `
+        <div class="hc-stage">
+          <span class="hc-moon"></span><span class="hc-aura"></span>
+          <div class="hc-portrait">${avatarSvg(ch)}</div>
+          <div class="hc-identity"><span class="hc-kicker">芽斗士档案 · ${ch.title || ''}</span><h3>${ch.name}</h3><p class="hc-blurb">${ch.blurb || ch.style || ''}</p><div class="hc-stats">${chips}</div></div>
+          <div class="hc-weapon"><span class="hc-wicon">${iconOfWeapon(w.id)}</span><span><i>初始武器</i><b>${w.name}</b><small>${w.tag || ''}${sw ? ' · ' + sw.glyph + sw.name + '流派' : ''}</small></span></div>
+        </div>
+        ${sk ? `<article class="hc-skill active" aria-label="专属主动技能"><div class="hc-skill-head"><span class="hc-skill-emblem">${sk.name.slice(0,1)}</span><div><i>专属主动技能</i><h4>${sk.name}</h4></div><kbd>F</kbd><em>${sk.cd} 秒冷却</em></div><p>${sk.desc}</p><footer><span>技能钮 · 每波开场就绪</span><b>点击开始时可释放</b></footer></article>` : ''}
+        ${tr ? `<article class="hc-skill passive" aria-label="固有被动技能"><div class="hc-skill-head"><span class="hc-skill-emblem">${tr.name.slice(0,1)}</span><div><i>固有被动技能</i><h4>${tr.name}</h4></div><kbd>固定</kbd></div><p>${tr.desc}</p><footer><span>芽斗士与生俱来的特性</span><b>不可替换 · 全程生效</b></footer></article>` : ''}`;
     }
 
     refreshHome() {
@@ -418,7 +421,10 @@
       const heroCard = document.getElementById('home-hero-card');
       if (heroCard) {
         const hero = B.CHAR_BY_ID[this.game.homeHeroId] || B.CHARACTERS[0], hw = B.WEAPON_BY_ID[hero.weapon];
-        heroCard.innerHTML = `<div class="hh-avatar">${B.avatarSvg(hero)}</div><div class="hh-copy"><span class="hh-kicker">上次同行 · 芽斗士档案</span><span class="hh-name">${hero.name}<small>${hero.title || ''}</small></span><span class="hh-line">${hero.trait ? `<b>特性 · ${hero.trait.name}</b>` : `<b>${hero.badge || '均衡'}</b>`}${hw ? ` · 初始武器 ${hw.name}` : ''}</span><span class="hh-line">8 位芽斗士 · 32 把武器 · 61 件奇物</span></div>`;
+        const sk = hero.skill, tr = hero.trait, sw = hw && B.WEAPON_SCHOOLS[hw.school];
+        heroCard.style.setProperty('--ha', hero.palette.accent || '#ffe29a');
+        heroCard.style.setProperty('--hb', hero.palette.body || '#7ce6a0');
+        heroCard.innerHTML = `<span class="vhs-moon"></span><span class="vhs-rim"></span><div class="vhs-avatar">${B.avatarSvg(hero)}</div><div class="vhs-copy"><span class="vhs-kicker">上次同行 · 芽斗士档案</span><h2>${hero.name}<small>${hero.title || ''}</small></h2><p class="vhs-style">${hero.style || hero.blurb || ''}</p><div class="vhs-skillrow">${sk ? `<button class="vhs-skill active" type="button" data-vact="char"><i>专属主动 · ${sk.cd}s</i><b>${sk.name}</b><span>${sk.desc}</span></button>` : ''}${tr ? `<button class="vhs-skill passive" type="button" data-vact="char"><i>固有被动</i><b>${tr.name}</b><span>${tr.desc}</span></button>` : ''}</div><div class="vhs-weapon"><span class="vhs-wicon">${hw ? iconOfWeapon(hw.id) : ''}</span><span><i>初始武器</i><b>${hw ? hw.name : ''}</b><small>${hw ? hw.tag : ''}${sw ? ' · ' + sw.glyph + sw.name + '流派' : ''}</small></span></div></div>`;
       }
     }
 
@@ -455,6 +461,7 @@
         ? '守住灵种与三道防线十五波。拾取灵晶，在整备中升级防线、修复或建造防护塔；战斗中只能依靠已有防线与塔。'
         : `${m.desc} ${m.modsText}。`;
       this.game.homeHeroId = ch.id;
+      this.renderCharacterShowcase();
     }
 
     updateSoundUI() {
@@ -501,7 +508,7 @@
         const ok = this.view3d.activate();
         if (ok) {
           if (st === 'wave') this.view3d.lockPointer();
-          this.showToast('3D 第一人称 · 已自动请求鼠标锁定，移动鼠标直接转头；Esc 暂停并释放，V 切回 2D。', 'info');
+          this.showToast('3D 第一人称 · 萤光视线：把鼠标移向想看的正前方，线指向哪里就看向哪里；Esc 暂停，V 回 2D。', 'info');
         }
       }
       this.updateViewUI();
@@ -534,6 +541,8 @@
       $('set-invert').checked = !!s.invertY; $('set-bob').checked = !!s.bob;
       $('set-look-mode').value = s.lookMode || 'pointer';
       $('set-smoothing').checked = s.smoothing !== false;
+      $('set-line-length').value = s.lineLength || 'medium';
+      $('set-show-look-line').checked = s.showLookLine !== false;
     }
 
     applySettingsUI() {
@@ -542,7 +551,8 @@
         fov: Number($('set-fov').value), sensitivity: Number($('set-sensitivity').value), shake: Number($('set-shake').value),
         quality: $('set-quality').value, crosshair: $('set-crosshair').value, crosshairColor: $('set-crosshair-color').value,
         invertY: $('set-invert').checked, bob: $('set-bob').checked,
-        lookMode: $('set-look-mode').value, smoothing: $('set-smoothing').checked
+        lookMode: $('set-look-mode').value, smoothing: $('set-smoothing').checked,
+        lineLength: $('set-line-length').value, showLookLine: $('set-show-look-line').checked
       });
       this.syncSettingsUI();
     }
@@ -963,13 +973,15 @@
       u.btnGuide.addEventListener('click', () => this.openGuide());
       const skillBtn = document.getElementById('btn-hud-skill');
       if (skillBtn) skillBtn.addEventListener('click', () => this.game.castCharacterSkill());
+      const homeHero = document.getElementById('home-hero-card');
+      if (homeHero) homeHero.addEventListener('click', ev => { if (ev.target.closest('[data-vact="char"]')) this.openSetup('home'); });
       $('btn-home-settings').addEventListener('click', () => this.openSettings());
       $('btn-pause-settings').addEventListener('click', () => this.openSettings());
       $('btn-settings-close').addEventListener('click', () => this.closeSettings());
       $('btn-settings-done').addEventListener('click', () => this.closeSettings());
       $('btn-settings-reset').addEventListener('click', () => { if (this.view3d) { this.view3d.resetSettings(); this.syncSettingsUI(); this.showToast('3D 与操控设置已恢复默认。', 'info'); } });
       $('settings-modal').addEventListener('click', ev => { if (ev.target === $('settings-modal')) this.closeSettings(); });
-      for (const id of ['set-fov', 'set-sensitivity', 'set-shake', 'set-quality', 'set-crosshair', 'set-crosshair-color', 'set-invert', 'set-bob', 'set-look-mode', 'set-smoothing']) {
+      for (const id of ['set-fov', 'set-sensitivity', 'set-shake', 'set-quality', 'set-crosshair', 'set-crosshair-color', 'set-invert', 'set-bob', 'set-look-mode', 'set-smoothing', 'set-line-length', 'set-show-look-line']) {
         $(id).addEventListener('input', () => this.applySettingsUI()); $(id).addEventListener('change', () => this.applySettingsUI());
       }
       u.btnCodex.addEventListener('click', () => this.openCodex('weapons'));

@@ -647,3 +647,34 @@ body.portrait-play .m-home-foot { text-align: center; font-size: 9px; white-spac
 .m-skill:not(.ready) { filter: saturate(.35); background: linear-gradient(145deg, #284e49, #173331); color: #c9eee0; border-color: rgba(168, 228, 211, .3); }
 .m-skill.ready { animation: mSkillReady 1.8s ease-in-out infinite; }
 @keyframes mSkillReady { 0%, 100% { box-shadow: 0 10px 28px rgba(0, 0, 0, .36), 0 0 0 5px rgba(118, 232, 184, .1); } 50% { box-shadow: 0 10px 28px rgba(0, 0, 0, .36), 0 0 0 10px rgba(118, 232, 184, .2); } }
+
+/* v3.11：手机角色选择 —— 大立绘舞台 + 主动/被动大技能卡 */
+.m-char-stage { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding: 10px; border-radius: 18px; border: 1px solid rgba(168, 238, 211, .16); background: radial-gradient(ellipse at 25% 15%, color-mix(in srgb, var(--ca, #ffe29a) 16%, transparent), transparent 52%), rgba(4, 25, 25, .7); }
+.m-cs-hero { display: flex; align-items: center; gap: 10px; }
+.m-cs-art { width: 76px; height: 76px; flex: 0 0 76px; border-radius: 50%; padding: 3px; background: color-mix(in srgb, var(--cb, #7ce6a0) 18%, transparent); border: 1px solid rgba(224, 255, 235, .2); }
+.m-cs-art svg { width: 100%; height: 100%; display: block; }
+.m-cs-hero .m-kicker { font-size: 8px; letter-spacing: .7px; }
+.m-cs-hero h3 { margin: 0; font-size: 21px; line-height: 1.1; font-weight: 900; color: #f4fff5; }
+.m-cs-hero p { margin: 2px 0 4px; font-size: 9.5px; line-height: 1.4; color: #9dbeb3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.m-cs-stats { display: flex; flex-wrap: wrap; gap: 3px; }
+.m-cs-stats .m-stat { min-height: 0; padding: 2px 4px; font-size: 8px; }
+.m-cs-skill { display: flex; flex-direction: column; gap: 4px; padding: 10px 11px; border-radius: 15px; border: 1px solid rgba(255, 225, 155, .32); background: linear-gradient(145deg, rgba(78, 58, 25, .65), rgba(8, 28, 27, .8)); }
+.m-cs-skill.passive { border-color: rgba(132, 232, 200, .28); background: linear-gradient(145deg, rgba(18, 66, 54, .72), rgba(6, 26, 27, .82)); }
+.m-cs-skill-head { display: flex; align-items: center; gap: 7px; }
+.m-cs-skill-head > span { width: 35px; height: 35px; flex: 0 0 35px; display: grid; place-items: center; border-radius: 11px; background: linear-gradient(145deg, #fff2c6, #ffc66f); color: #55300f; font-size: 18px; font-weight: 900; }
+.m-cs-skill.passive .m-cs-skill-head > span { background: linear-gradient(145deg, #d9ffef, #7cd8b4); color: #084331; }
+.m-cs-skill-head div { min-width: 0; flex: 1 1 auto; display: flex; flex-direction: column; gap: 1px; }
+.m-cs-skill-head i { font-style: normal; font-size: 8px; font-weight: 800; letter-spacing: .4px; color: #ffdc9b; }
+.m-cs-skill.passive .m-cs-skill-head i { color: #9be6ce; }
+.m-cs-skill-head b { font-size: 17px; line-height: 1.1; font-weight: 900; color: #fafff5; }
+.m-cs-skill-head em { font-style: normal; align-self: flex-start; font-size: 8px; color: #e1bc80; white-space: nowrap; }
+.m-cs-skill.passive .m-cs-skill-head em { color: #8bc9b7; }
+.m-cs-skill p { margin: 1px 0 0; font-size: 11px; line-height: 1.55; color: #e2f5e8; }
+.m-cs-weapon { display: flex; align-items: center; gap: 7px; padding: 5px 7px; border-radius: 10px; background: rgba(0, 0, 0, .18); }
+.m-cs-weapon > span { width: 30px; height: 30px; flex: 0 0 30px; padding: 2px; border-radius: 8px; background: rgba(255,255,255,.06); }
+.m-cs-weapon svg { width: 100%; height: 100%; }
+.m-cs-weapon i { display: block; font-style: normal; font-size: 8px; color: #7eac9c; }
+.m-cs-weapon b { font-size: 11px; color: #e8fff3; }
+.m-cs-weapon small { margin-left: 6px; font-size: 8px; color: #ffdf99; }
+
+.m-cs-skill { min-height: 96px; }

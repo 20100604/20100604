@@ -13,7 +13,7 @@
   const Z3 = y => (y - H / 2) * S;
   const tmpColor = new THREE.Color();
   const VIEW_KEY = 'budbound-pc-view-settings-v1';
-  const VIEW_DEFAULTS = { fov: 78, sensitivity: 1, invertY: false, bob: true, shake: 1, quality: 'high', crosshair: 'ring', crosshairColor: 'mint', lookMode: 'pointer', smoothing: true };
+  const VIEW_DEFAULTS = { fov: 78, sensitivity: 1, invertY: false, bob: true, shake: 1, quality: 'high', crosshair: 'ring', crosshairColor: 'mint', lookMode: 'line', smoothing: true, lookVersion: 2, lineLength: 'medium', showLookLine: true };
 
   function makeGlowTexture() {
     const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -67,6 +67,7 @@
       this.yaw = 0; this.pitch = -0.04; this.keys = { q: false, e: false };
       this.targetYaw = 0; this.targetPitch = -0.04; this.lookModeActive = 'pointer';
       this.pointerNX = 0; this.pointerNY = 0; this.rightDown = false;
+      this.lookX = 0; this.lookY = 0; this.lookInside = true;
       this.fallbackFromPointer = false; this._ignoreUnlock = false; this._modeHintUntil = 0; this._lastRenderAt = 0;
       this.canvas = ui.gameCanvas3d; this.overlay = ui.view3dOverlay;
       this.octx = this.overlay ? this.overlay.getContext('2d') : null;
@@ -95,8 +96,11 @@
           if (['low', 'medium', 'high'].includes(raw.quality)) s.quality = raw.quality;
           if (['ring', 'dot', 'cross'].includes(raw.crosshair)) s.crosshair = raw.crosshair;
           if (['mint', 'gold', 'cyan', 'white'].includes(raw.crosshairColor)) s.crosshairColor = raw.crosshairColor;
-          if (['pointer', 'free', 'drag'].includes(raw.lookMode)) s.lookMode = raw.lookMode;
+          if (['line', 'pointer', 'free', 'drag'].includes(raw.lookMode)) s.lookMode = raw.lookMode;
           if (typeof raw.smoothing === 'boolean') s.smoothing = raw.smoothing;
+          if (['short', 'medium', 'long'].includes(raw.lineLength)) s.lineLength = raw.lineLength;
+          if (typeof raw.showLookLine === 'boolean') s.showLookLine = raw.showLookLine;
+          if (raw.lookVersion !== 2) s.lookMode = 'line';
         }
       } catch (err) { /* localStorage 不可用时使用默认值 */ }
       return s;
@@ -113,8 +117,11 @@
       if (['low', 'medium', 'high'].includes(patch.quality)) s.quality = patch.quality;
       if (['ring', 'dot', 'cross'].includes(patch.crosshair)) s.crosshair = patch.crosshair;
       if (['mint', 'gold', 'cyan', 'white'].includes(patch.crosshairColor)) s.crosshairColor = patch.crosshairColor;
-      if (['pointer', 'free', 'drag'].includes(patch.lookMode)) s.lookMode = patch.lookMode;
+      if (['line', 'pointer', 'free', 'drag'].includes(patch.lookMode)) s.lookMode = patch.lookMode;
       if (typeof patch.smoothing === 'boolean') s.smoothing = patch.smoothing;
+      if (['short', 'medium', 'long'].includes(patch.lineLength)) s.lineLength = patch.lineLength;
+      if (typeof patch.showLookLine === 'boolean') s.showLookLine = patch.showLookLine;
+      s.lookVersion = 2;
       if ('lookMode' in patch) { this.fallbackFromPointer = false; this.pointerNX = 0; this.pointerNY = 0; if (s.lookMode !== 'pointer') this.releasePointer(); }
       this.saveSettings(); this.applySettings();
     }
@@ -150,6 +157,12 @@
       document.addEventListener('mousemove', ev => {
         if (!this.active) return;
         const mode = this.effectiveLookMode();
+        if (mode === 'line') {
+          this.lookX = (ev.clientX / Math.max(1, innerWidth) - 0.5) * 2;
+          this.lookY = (ev.clientY / Math.max(1, innerHeight) - 0.5) * 2;
+          this.lookInside = true;
+          return;
+        }
         if (mode === 'free') {
           this.pointerNX = (ev.clientX / Math.max(1, innerWidth) - 0.5) * 2;
           this.pointerNY = (ev.clientY / Math.max(1, innerHeight) - 0.5) * 2;
@@ -164,6 +177,8 @@
       this.canvas.addEventListener('mousedown', ev => { if (ev.button === 2 && this.active && this.effectiveLookMode() === 'drag') { this.rightDown = true; ev.preventDefault(); } });
       window.addEventListener('mouseup', ev => { if (ev.button === 2) this.rightDown = false; });
       this.canvas.addEventListener('contextmenu', ev => { if (this.active && this.effectiveLookMode() === 'drag') ev.preventDefault(); });
+      document.addEventListener('mouseleave', () => { this.lookInside = false; });
+      document.addEventListener('mouseenter', () => { if (this.active) this.lookInside = true; });
       this.canvas.addEventListener('click', () => {
         if (this.active && this.game.state === 'wave' && !this.locked && this.effectiveLookMode() === 'pointer') this.lockPointer();
       });
@@ -217,8 +232,9 @@
       this.active = true;
       this.yaw = 0; this.pitch = -0.04; this.targetYaw = 0; this.targetPitch = -0.04;
       this.fallbackFromPointer = false; this.pointerNX = 0; this.pointerNY = 0; this.rightDown = false; this._lastRenderAt = 0;
+      this.lookX = 0; this.lookY = 0; this.lookInside = true;
       this.enterYaw(); this.targetYaw = this.yaw; this.targetPitch = this.pitch;
-      this._modeHintUntil = performance.now() / 1000 + 4.5;
+      this._modeHintUntil = performance.now() / 1000 + 5.4;
       this.canvas.classList.remove('hidden'); this.overlay.classList.remove('hidden');
       if (this.ui.canvas) this.ui.canvas.classList.add('hidden');
       return true;
@@ -911,6 +927,32 @@
         g.fillStyle = 'rgba(255,234,156,.95)'; g.beginPath(); g.arc(cx, cy, 2.5, 0, TAU); g.fill();
       }
 
+      // v4.10 单线视线：中心 → 光标的萤光笔；线的方向控制目标 yaw/pitch，线长随偏离中心增大。
+      if (this.effectiveLookMode() === 'line' && this.game.state === 'wave') {
+        const mag = Math.hypot(this.lookX, this.lookY), dead = 0.10;
+        if (this.settings.showLookLine !== false && this.lookInside) {
+          g.save();
+          g.globalCompositeOperation = 'lighter';
+          g.strokeStyle = 'rgba(138,235,196,.28)'; g.lineWidth = 1.5;
+          g.beginPath(); g.arc(cx, cy, 12, 0, TAU); g.stroke();
+          if (mag > dead) {
+            const ux = this.lookX / mag, uy = this.lookY / mag;
+            const maxLen = this.settings.lineLength === 'short' ? 170 : (this.settings.lineLength === 'long' ? 310 : 240);
+            const len = Math.min(maxLen, 28 + (mag - dead) / (1 - dead) * maxLen);
+            const ex = cx + ux * len, ey = cy + uy * len;
+            const gr = g.createLinearGradient(cx, cy, ex, ey);
+            gr.addColorStop(0, 'rgba(180,255,222,.12)'); gr.addColorStop(.45, 'rgba(160,247,211,.5)'); gr.addColorStop(1, 'rgba(255,230,158,.92)');
+            g.strokeStyle = gr; g.lineWidth = 2.4; g.lineCap = 'round';
+            g.beginPath(); g.moveTo(cx + ux * 14, cy + uy * 14); g.lineTo(ex, ey); g.stroke();
+            g.fillStyle = 'rgba(255,232,167,.95)'; g.beginPath(); g.arc(ex, ey, 4.2, 0, TAU); g.fill();
+            const ang = Math.atan2(uy, ux);
+            g.save(); g.translate(ex, ey); g.rotate(ang);
+            g.fillStyle = 'rgba(255,230,158,.8)'; g.beginPath(); g.moveTo(10, 0); g.lineTo(-4, 5.5); g.lineTo(-1, 0); g.lineTo(-4, -5.5); g.closePath(); g.fill(); g.restore();
+          }
+          g.restore();
+        }
+      }
+
       const run = this.game.run, p = run && run.player;
       if (p) {
         if (!this._target || now - this._targetAt > 0.12) {
@@ -961,8 +1003,9 @@
       }
       if (this.game.state === 'wave' && ((!this.locked && this.effectiveLookMode() === 'pointer') || now < this._modeHintUntil)) {
         const lm = this.effectiveLookMode();
-        const msg = lm === 'pointer' ? '鼠标待锁定 · 点击画面重试（Esc 暂停并释放）· V 切回 2D'
-          : (lm === 'free' ? '自由鼠标 · 光标移向屏幕边缘转头 · Esc 暂停 · V 切回 2D' : '右键按住拖动转头 · 松开停止 · Esc 暂停 · V 切回 2D');
+        const msg = lm === 'line' ? '萤光视线 · 移动鼠标：线指向哪里就看向哪里 · 中心停 · Esc 暂停 · V 回 2D'
+          : (lm === 'pointer' ? '鼠标待锁定 · 点击画面重试（Esc 暂停并释放）· V 切回 2D'
+          : (lm === 'free' ? '自由鼠标 · 光标移向屏幕边缘转头 · Esc 暂停 · V 切回 2D' : '右键按住拖动转头 · 松开停止 · Esc 暂停 · V 切回 2D'));
         g.font = '700 21px "Microsoft YaHei", sans-serif'; g.textAlign = 'center';
         const tw = g.measureText(msg).width + 50;
         g.fillStyle = 'rgba(4,20,20,.72)'; g.fillRect(cx - tw / 2, H - 92, tw, 42);
@@ -986,6 +1029,13 @@
         const dz = v => Math.sign(v) * Math.max(0, Math.abs(v) - 0.12) / 0.88;
         this.targetYaw += dz(this.pointerNX) * 2.6 * dt;
         this.targetPitch = clamp(this.targetPitch - dz(this.pointerNY) * 1.8 * dt * (this.settings.invertY ? -1 : 1), -1.4, 1.4);
+      }
+      if (this.effectiveLookMode() === 'line' && this.lookInside && this.game.state === 'wave') {
+        const dead = 0.10, expo = 1.35, cap = 2.8, pitchCap = 1.9;
+        const resp = v => Math.sign(v) * Math.pow(Math.max(0, Math.abs(v) - dead) / (1 - dead), expo);
+        const sens = this.settings.sensitivity || 1;
+        this.targetYaw += resp(this.lookX) * cap * sens * dt;
+        this.targetPitch = clamp(this.targetPitch - resp(this.lookY) * pitchCap * sens * dt * (this.settings.invertY ? -1 : 1), -1.4, 1.4);
       }
       // Q / E 作为无鼠标锁定时的替代转头
       if (this.keys.q) this.targetYaw -= 1.7 * dt;
