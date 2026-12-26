@@ -12,6 +12,8 @@
   const X3 = x => (x - W / 2) * S;
   const Z3 = y => (y - H / 2) * S;
   const tmpColor = new THREE.Color();
+  const VIEW_KEY = 'budbound-pc-view-settings-v1';
+  const VIEW_DEFAULTS = { fov: 78, sensitivity: 1, invertY: false, bob: true, shake: 1, quality: 'high', crosshair: 'ring', crosshairColor: 'mint' };
 
   function makeGlowTexture() {
     const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -69,10 +71,53 @@
       this.builtBiome = ''; this.builtWave = -1;
       this.hazardMeshes = []; this.zoneMeshes = []; this.mineMeshes = [];
       this._target = null; this._targetAt = 0; this._viewWeapon = '';
+      this.settings = this.loadSettings();
       this.bind();
     }
 
     available() { return !!(window.THREE && this.canvas && this.overlay); }
+
+    loadSettings() {
+      const s = Object.assign({}, VIEW_DEFAULTS);
+      try {
+        const raw = JSON.parse(localStorage.getItem(VIEW_KEY) || '{}');
+        if (raw && typeof raw === 'object') {
+          if (typeof raw.fov === 'number') s.fov = clamp(raw.fov, 60, 100);
+          if (typeof raw.sensitivity === 'number') s.sensitivity = clamp(raw.sensitivity, 0.35, 2.5);
+          if (typeof raw.invertY === 'boolean') s.invertY = raw.invertY;
+          if (typeof raw.bob === 'boolean') s.bob = raw.bob;
+          if (typeof raw.shake === 'number') s.shake = clamp(raw.shake, 0, 1.5);
+          if (['low', 'medium', 'high'].includes(raw.quality)) s.quality = raw.quality;
+          if (['ring', 'dot', 'cross'].includes(raw.crosshair)) s.crosshair = raw.crosshair;
+          if (['mint', 'gold', 'cyan', 'white'].includes(raw.crosshairColor)) s.crosshairColor = raw.crosshairColor;
+        }
+      } catch (err) { /* localStorage 不可用时使用默认值 */ }
+      return s;
+    }
+    saveSettings() { try { localStorage.setItem(VIEW_KEY, JSON.stringify(this.settings)); } catch (err) { /* ignore */ } }
+    setSettings(patch) {
+      if (!patch) return;
+      const s = this.settings;
+      if (typeof patch.fov === 'number') s.fov = clamp(patch.fov, 60, 100);
+      if (typeof patch.sensitivity === 'number') s.sensitivity = clamp(patch.sensitivity, 0.35, 2.5);
+      if (typeof patch.invertY === 'boolean') s.invertY = patch.invertY;
+      if (typeof patch.bob === 'boolean') s.bob = patch.bob;
+      if (typeof patch.shake === 'number') s.shake = clamp(patch.shake, 0, 1.5);
+      if (['low', 'medium', 'high'].includes(patch.quality)) s.quality = patch.quality;
+      if (['ring', 'dot', 'cross'].includes(patch.crosshair)) s.crosshair = patch.crosshair;
+      if (['mint', 'gold', 'cyan', 'white'].includes(patch.crosshairColor)) s.crosshairColor = patch.crosshairColor;
+      this.saveSettings(); this.applySettings();
+    }
+    resetSettings() { this.settings = Object.assign({}, VIEW_DEFAULTS); this.saveSettings(); this.applySettings(); }
+    applySettings() {
+      if (!this.renderer || !this.camera) return;
+      const s = this.settings, dpr = window.devicePixelRatio || 1;
+      const ratio = s.quality === 'low' ? Math.min(dpr, 0.8) : (s.quality === 'medium' ? Math.min(dpr, 1.15) : Math.min(dpr, 1.5));
+      this.renderer.setPixelRatio(ratio);
+      this.renderer.setSize(W, H, false);
+      this.camera.fov = s.fov; this.camera.updateProjectionMatrix();
+      if (this.atmo) this.atmo.visible = s.quality !== 'low';
+    }
 
     bind() {
       document.addEventListener('pointerlockchange', () => {
@@ -80,9 +125,9 @@
       });
       document.addEventListener('mousemove', ev => {
         if (!this.active || !this.locked) return;
-        const sens = 0.0021;
+        const sens = 0.0021 * (this.settings.sensitivity || 1);
         this.yaw += (ev.movementX || 0) * sens;
-        this.pitch = clamp(this.pitch - (ev.movementY || 0) * sens, -1.02, 1.02);
+        this.pitch = clamp(this.pitch - (ev.movementY || 0) * sens * (this.settings.invertY ? -1 : 1), -1.02, 1.02);
       });
       this.canvas.addEventListener('click', () => {
         if (this.active && this.game.state === 'wave' && !this.locked) this.lockPointer();
@@ -96,7 +141,8 @@
         if (ev.code === 'KeyQ') this.keys.q = false;
         if (ev.code === 'KeyE') this.keys.e = false;
       });
-      window.addEventListener('blur', () => { this.keys.q = false; this.keys.e = false; });
+      window.addEventListener('blur', () => { this.keys.q = false; this.keys.e = false; this.releasePointer(); });
+      document.addEventListener('visibilitychange', () => { if (document.hidden) { this.keys.q = false; this.keys.e = false; this.releasePointer(); } });
       this.canvas.addEventListener('webglcontextlost', ev => {
         ev.preventDefault(); this.failed = true; this._contextLost = true;
       });
@@ -153,7 +199,7 @@
       this.renderer.setSize(W, H, false);
       if ('outputEncoding' in this.renderer) this.renderer.outputEncoding = THREE.sRGBEncoding;
       this.scene = new THREE.Scene();
-      this.camera = new THREE.PerspectiveCamera(78, W / H, 0.05, 110);
+      this.camera = new THREE.PerspectiveCamera(this.settings.fov, W / H, 0.12, 110);
       this.camera.rotation.order = 'YXZ';
       this.scene.add(this.camera);
       this.hemi = new THREE.HemisphereLight(0xb9eee2, 0x0a1c17, 0.95);
@@ -170,6 +216,7 @@
       this.createAtmosphere();
       this.weaponGroup = new THREE.Group();
       this.camera.add(this.weaponGroup);
+      this.applySettings();
       this.ready = true;
     }
 
@@ -546,6 +593,18 @@
           this.weaponGroup.add(mesh(new THREE.SphereGeometry(0.07, 6, 4), basicMat('#fff1a8', 0.95), 0.01, 0.06, -0.75));
           this.weaponGroup.add(mesh(new THREE.TorusGeometry(0.14, 0.025, 5, 12), lamMat('#c9ff9a'), 0.13, 0.13, -0.18)).rotation.y = 0.6;
         }
+        // v4.4：同类型武器不再共用同一外形——按武器 id 给每把武器加专属的瞄具 / 刃饰 / 光环纹。
+        const sig = [...def.id].reduce((a, c) => a + (c.charCodeAt(0) || 0), 0);
+        const accentMat = lamMat(run.character.palette.accent || '#ffd36a', run.character.palette.accent || '#ffd36a');
+        if (def.type === 'ranged') {
+          this.weaponGroup.add(mesh(new THREE.TorusGeometry(0.046 + (sig % 3) * 0.008, 0.011, 5, 10), accentMat, 0.02, 0.105 + (sig % 2) * 0.018, -0.24));
+          for (let i = 0; i < 2; i++) this.weaponGroup.add(mesh(new THREE.SphereGeometry(0.02, 5, 4), accentMat, 0.06 + i * 0.04, 0.055 + (sig % 4) * 0.008, -0.55 - i * 0.07));
+        } else if (def.type === 'melee') {
+          for (let i = 0; i < 2; i++) this.weaponGroup.add(mesh(new THREE.ConeGeometry(0.035 + (sig % 2) * 0.01, 0.18, 4), accentMat, 0.095 - i * 0.14, 0.045, -0.37)).rotation.x = Math.PI / 2;
+        } else {
+          this.weaponGroup.add(mesh(new THREE.TorusGeometry(0.17 + (sig % 3) * 0.018, 0.012, 5, 15), accentMat, 0.01, 0.09, -0.13)).rotation.x = 0.85;
+          this.weaponGroup.add(mesh(new THREE.SphereGeometry(0.032, 6, 4), accentMat, 0.07, 0.19, -0.08));
+        }
         // v3.6：第一人称视模不再只有武器——加上随角色配色的叶袖与托枪的小手，并把袖扣做成会发光的小露珠。
         const palette = run.character.palette || {};
         const sleeveMat = lamMat(palette.dark || '#347d70');
@@ -572,11 +631,22 @@
       g.clearRect(0, 0, W, H);
       if (this.game.hurtFlash > 0) { g.fillStyle = `rgba(255,56,86,${Math.min(1, this.game.hurtFlash) * 0.10})`; g.fillRect(0, 0, W, H); }
       const cx = W / 2, cy = H / 2;
-      g.strokeStyle = 'rgba(224,255,239,.78)'; g.lineWidth = 2.2;
-      g.beginPath(); g.arc(cx, cy, 10, 0, TAU); g.stroke();
-      g.beginPath(); g.moveTo(cx - 20, cy); g.lineTo(cx - 5, cy); g.moveTo(cx + 5, cy); g.lineTo(cx + 20, cy);
-      g.moveTo(cx, cy - 20); g.lineTo(cx, cy - 5); g.moveTo(cx, cy + 5); g.lineTo(cx, cy + 20); g.stroke();
-      g.fillStyle = 'rgba(255,234,156,.95)'; g.beginPath(); g.arc(cx, cy, 2.5, 0, TAU); g.fill();
+      const crossColors = { mint: 'rgba(224,255,239,.82)', gold: 'rgba(255,226,150,.9)', cyan: 'rgba(133,235,255,.88)', white: 'rgba(255,255,255,.9)' };
+      const crossColor = crossColors[this.settings.crosshairColor] || crossColors.mint;
+      g.strokeStyle = crossColor; g.lineWidth = 2.2; g.fillStyle = crossColor;
+      if (this.settings.crosshair === 'dot') {
+        g.beginPath(); g.arc(cx, cy, 4.2, 0, TAU); g.fill();
+        g.globalAlpha = .38; g.beginPath(); g.arc(cx, cy, 9, 0, TAU); g.stroke(); g.globalAlpha = 1;
+      } else if (this.settings.crosshair === 'cross') {
+        g.beginPath(); g.moveTo(cx - 18, cy); g.lineTo(cx - 5, cy); g.moveTo(cx + 5, cy); g.lineTo(cx + 18, cy);
+        g.moveTo(cx, cy - 18); g.lineTo(cx, cy - 5); g.moveTo(cx, cy + 5); g.lineTo(cx, cy + 18); g.stroke();
+        g.beginPath(); g.arc(cx, cy, 1.8, 0, TAU); g.fill();
+      } else {
+        g.beginPath(); g.arc(cx, cy, 10, 0, TAU); g.stroke();
+        g.beginPath(); g.moveTo(cx - 20, cy); g.lineTo(cx - 5, cy); g.moveTo(cx + 5, cy); g.lineTo(cx + 20, cy);
+        g.moveTo(cx, cy - 20); g.lineTo(cx, cy - 5); g.moveTo(cx, cy + 5); g.lineTo(cx, cy + 20); g.stroke();
+        g.fillStyle = 'rgba(255,234,156,.95)'; g.beginPath(); g.arc(cx, cy, 2.5, 0, TAU); g.fill();
+      }
 
       const run = this.game.run, p = run && run.player;
       if (p) {
@@ -656,14 +726,14 @@
       this.syncWeaponModel(now);
       const p = run.player;
       const moving = Math.hypot(p.vx, p.vy);
-      const bob = Math.sin(now * 7.5) * Math.min(0.025, moving / 2500);
+      const bob = this.settings.bob ? Math.sin(now * 7.5) * Math.min(0.025, moving / 2500) : 0;
       this.camera.position.set(X3(p.x), EYE + bob, Z3(p.y));
       this.camera.rotation.set(this.pitch, -this.yaw, 0);
-      if (game.shake > 0 && game.state === 'wave') {
-        this.camera.position.x += (Math.random() - 0.5) * game.shake * 0.0028;
-        this.camera.position.y += (Math.random() - 0.5) * game.shake * 0.0028;
+      if (game.shake > 0 && game.state === 'wave' && this.settings.shake > 0) {
+        this.camera.position.x += (Math.random() - 0.5) * game.shake * 0.0028 * this.settings.shake;
+        this.camera.position.y += (Math.random() - 0.5) * game.shake * 0.0028 * this.settings.shake;
       }
-      this.camera.fov = 78; this.camera.updateProjectionMatrix();
+      this.camera.fov = this.settings.fov; this.camera.updateProjectionMatrix();
       this.camera.updateMatrixWorld(true);
       this.renderer.render(this.scene, this.camera);
       this.drawOverlay(now);

@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#07191b">
-  <meta name="description" content="芽斗士：萤野狂潮 v4.3.0-preview1 萤野临境 —— 8 位芽斗士、32 把武器、八首场景音乐、八种灵光机制与可切换的 3D 第一人称冒险视角。">
+  <meta name="description" content="芽斗士：萤野狂潮 v4.4.0-preview1 萤野临境 —— 8 位芽斗士、32 把武器、八首场景音乐、八种灵光机制与可切换的 3D 第一人称冒险视角。">
   <title>芽斗士：萤野狂潮</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Ccircle%20cx='32'%20cy='35'%20r='24'%20fill='%2383e9b8'%20stroke='%23061713'%20stroke-width='5'/%3E%3Cpath%20d='M32%2013%20Q20%201%209%2011%20Q20%2019%2032%2013Z'%20fill='%23b9f36d'%20stroke='%23061713'%20stroke-width='4'/%3E%3Cpath%20d='M32%2013%20Q44%201%2055%2011%20Q44%2019%2032%2013Z'%20fill='%23b9f36d'%20stroke='%23061713'%20stroke-width='4'/%3E%3Ccircle%20cx='24'%20cy='34'%20r='4'%20fill='%23061713'/%3E%3Ccircle%20cx='41'%20cy='34'%20r='4'%20fill='%23061713'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="css/style.css?v=4.3.0-preview1">
+  <link rel="stylesheet" href="css/style.css?v=4.4.0-preview1">
 </head>
 <body>
   <div id="viewport">
@@ -103,6 +103,7 @@
               <button id="btn-guard" class="btn btn-ghost btn-guard-entry" type="button">守卫灵种</button>
               <button id="btn-codex" class="btn btn-ghost" type="button">冒险图鉴</button>
               <button id="btn-guide" class="btn btn-ghost" type="button">玩法指南</button>
+              <button id="btn-home-settings" class="btn btn-ghost" type="button">电脑设置</button>
               <button id="btn-home-sound" class="btn btn-ghost" type="button">♪ 声音：开</button>
             </div>
           </div>
@@ -124,8 +125,9 @@
             <div class="record-foot"><i></i> 每一次出发，都会在萤野留下新的叶印。</div>
             <div class="record-guard"><span>三垣守卫</span><b id="home-guard-best">尚未启程</b><i>✦</i></div>
           </div>
+          <div id="home-hero-card" class="home-hero-card"></div>
         </div>
-        <div class="home-footer"><span>芽斗士：萤野狂潮</span><span>v4.3.0-preview1 · 萤野临境</span></div>
+        <div class="home-footer"><span>芽斗士：萤野狂潮</span><span>v4.4.0-preview1 · 萤野临境</span></div>
       </section>
 
       <!-- ================= 角色与难度选择 ================= -->
@@ -290,6 +292,7 @@
             <button id="btn-pause-sound" class="btn btn-ghost" type="button">♪ 声音：开</button>
             <button id="btn-pause-quality" class="btn btn-ghost" type="button" title="切换渲染精度、环境粒子与光影层；不影响战斗数值">画质：高</button>
             <button id="btn-pause-view" class="btn btn-ghost" type="button" title="冒险中切换 2D 俯视与 3D 第一人称；快捷键 V">视角：2D 俯视</button>
+            <button id="btn-pause-settings" class="btn btn-ghost" type="button">电脑设置</button>
             <button id="btn-abandon" class="btn btn-quiet danger" type="button">撤回营地</button>
           </div>
         </div>
@@ -314,6 +317,29 @@
           </div>
         </div>
       </section>
+
+      <!-- ================= 电脑设置 ================= -->
+      <div id="settings-modal" class="modal-layer hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+        <div class="settings-panel glass-strong">
+          <button id="btn-settings-close" class="modal-close" type="button" aria-label="关闭电脑设置">×</button>
+          <div class="settings-head">
+            <span class="kicker">电脑版 · 第一人称偏好</span>
+            <h2 id="settings-title">3D 与操控设置</h2>
+            <p>只保存在本机浏览器，不影响战斗数值；2D 与 3D 共用这份偏好。</p>
+          </div>
+          <div class="settings-grid">
+            <label class="set-row"><span><b>视野 FOV</b><small>第一人称镜头范围</small></span><input id="set-fov" type="range" min="60" max="100" step="1" value="78"><em id="set-fov-value">78°</em></label>
+            <label class="set-row"><span><b>鼠标灵敏度</b><small>转头速度倍率</small></span><input id="set-sensitivity" type="range" min="0.35" max="2.5" step="0.05" value="1"><em id="set-sensitivity-value">1.00×</em></label>
+            <label class="set-row"><span><b>晃动强度</b><small>受击 / 震屏的镜头幅度</small></span><input id="set-shake" type="range" min="0" max="1.5" step="0.1" value="1"><em id="set-shake-value">100%</em></label>
+            <label class="set-row"><span><b>3D 渲染精细度</b><small>内部分辨率与环境粒子</small></span><select id="set-quality"><option value="low">流畅 · 0.8×</option><option value="medium">均衡 · 1.15×</option><option value="high">精细 · 最高 1.5×</option></select><em></em></label>
+            <label class="set-row"><span><b>准星样式</b><small>屏幕中央的瞄准提示</small></span><select id="set-crosshair"><option value="ring">环形 + 十字</option><option value="dot">圆点</option><option value="cross">十字</option></select><em></em></label>
+            <label class="set-row"><span><b>准星颜色</b><small>在深色场景里保持可见</small></span><select id="set-crosshair-color"><option value="mint">薄荷绿</option><option value="gold">蜜金</option><option value="cyan">萤青</option><option value="white">纯白</option></select><em></em></label>
+            <label class="set-check"><input id="set-invert" type="checkbox"><span><b>反转 Y 轴</b><small>鼠标上移时视角向下</small></span></label>
+            <label class="set-check"><input id="set-bob" type="checkbox" checked><span><b>启用镜头呼吸晃动</b><small>关闭后移动时镜头完全稳定</small></span></label>
+          </div>
+          <div class="settings-foot"><span>快捷键：V 切换 2D/3D · Q/E 无鼠标锁定时转头 · Esc 暂停</span><button id="btn-settings-reset" class="btn btn-ghost" type="button">恢复默认</button><button id="btn-settings-done" class="btn btn-primary" type="button">完成</button></div>
+        </div>
+      </div>
 
       <!-- ================= 玩法指南 ================= -->
       <div id="guide-modal" class="modal-layer hidden" role="dialog" aria-modal="true" aria-labelledby="guide-title">
@@ -379,12 +405,12 @@
     <div class="noscript">需要启用 JavaScript 才能游玩《芽斗士：萤野狂潮》。</div>
   </noscript>
 
-  <script src="vendor/three.min.js?v=4.3.0-preview1"></script>
-  <script src="js/data.js?v=4.3.0-preview1"></script>
-  <script src="js/audio.js?v=4.3.0-preview1"></script>
-  <script src="js/game.js?v=4.3.0-preview1"></script>
-  <script src="js/render.js?v=4.3.0-preview1"></script>
-  <script src="js/view3d.js?v=4.3.0-preview1"></script>
-  <script src="js/ui.js?v=4.3.0-preview1"></script>
+  <script src="vendor/three.min.js?v=4.4.0-preview1"></script>
+  <script src="js/data.js?v=4.4.0-preview1"></script>
+  <script src="js/audio.js?v=4.4.0-preview1"></script>
+  <script src="js/game.js?v=4.4.0-preview1"></script>
+  <script src="js/render.js?v=4.4.0-preview1"></script>
+  <script src="js/view3d.js?v=4.4.0-preview1"></script>
+  <script src="js/ui.js?v=4.4.0-preview1"></script>
 </body>
 </html>

@@ -414,6 +414,11 @@
         ? `第 ${meta.guardBestWave} / ${B.GUARD.totalWaves} 波${meta.guardBestStars > 0 ? ' · ' + '★'.repeat(meta.guardBestStars) : ''}`
         : '尚未启程';
       if (meta.lastChar && B.CHAR_BY_ID[meta.lastChar]) this.game.homeHeroId = meta.lastChar;
+      const heroCard = document.getElementById('home-hero-card');
+      if (heroCard) {
+        const hero = B.CHAR_BY_ID[this.game.homeHeroId] || B.CHARACTERS[0], hw = B.WEAPON_BY_ID[hero.weapon];
+        heroCard.innerHTML = `<div class="hh-avatar">${B.avatarSvg(hero)}</div><div class="hh-copy"><span class="hh-kicker">上次同行 · 芽斗士档案</span><span class="hh-name">${hero.name}<small>${hero.title || ''}</small></span><span class="hh-line">${hero.trait ? `<b>特性 · ${hero.trait.name}</b>` : `<b>${hero.badge || '均衡'}</b>`}${hw ? ` · 初始武器 ${hw.name}` : ''}</span><span class="hh-line">8 位芽斗士 · 32 把武器 · 61 件奇物</span></div>`;
+      }
     }
 
     syncSelections() {
@@ -500,6 +505,42 @@
       }
       this.updateViewUI();
       B.audio.sfx('click');
+    }
+
+    openSettings() {
+      if (!this.view3d) { this.showToast('当前环境未启用 3D；仍可使用 2D 俯视。', 'info'); return; }
+      this.settingsOpen = true;
+      $('settings-modal').classList.remove('hidden');
+      this.syncSettingsUI();
+      B.audio.sfx('click');
+    }
+
+    closeSettings() {
+      this.settingsOpen = false;
+      $('settings-modal').classList.add('hidden');
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    }
+
+    syncSettingsUI() {
+      if (!this.view3d) return;
+      const s = this.view3d.settings;
+      $('set-fov').value = s.fov; $('set-fov-value').textContent = `${Math.round(s.fov)}°`;
+      $('set-sensitivity').value = s.sensitivity; $('set-sensitivity-value').textContent = `${Number(s.sensitivity).toFixed(2)}×`;
+      $('set-shake').value = s.shake; $('set-shake-value').textContent = `${Math.round(s.shake * 100)}%`;
+      $('set-quality').value = s.quality;
+      $('set-crosshair').value = s.crosshair;
+      $('set-crosshair-color').value = s.crosshairColor;
+      $('set-invert').checked = !!s.invertY; $('set-bob').checked = !!s.bob;
+    }
+
+    applySettingsUI() {
+      if (!this.view3d) return;
+      this.view3d.setSettings({
+        fov: Number($('set-fov').value), sensitivity: Number($('set-sensitivity').value), shake: Number($('set-shake').value),
+        quality: $('set-quality').value, crosshair: $('set-crosshair').value, crosshairColor: $('set-crosshair-color').value,
+        invertY: $('set-invert').checked, bob: $('set-bob').checked
+      });
+      this.syncSettingsUI();
     }
 
     /* ---------------- 导航 ---------------- */
@@ -904,6 +945,15 @@
       u.btnStart.addEventListener('click', () => this.openSetup('home'));
       u.btnGuard.addEventListener('click', () => this.openSetup('home', 'guard'));
       u.btnGuide.addEventListener('click', () => this.openGuide());
+      $('btn-home-settings').addEventListener('click', () => this.openSettings());
+      $('btn-pause-settings').addEventListener('click', () => this.openSettings());
+      $('btn-settings-close').addEventListener('click', () => this.closeSettings());
+      $('btn-settings-done').addEventListener('click', () => this.closeSettings());
+      $('btn-settings-reset').addEventListener('click', () => { if (this.view3d) { this.view3d.resetSettings(); this.syncSettingsUI(); this.showToast('3D 与操控设置已恢复默认。', 'info'); } });
+      $('settings-modal').addEventListener('click', ev => { if (ev.target === $('settings-modal')) this.closeSettings(); });
+      for (const id of ['set-fov', 'set-sensitivity', 'set-shake', 'set-quality', 'set-crosshair', 'set-crosshair-color', 'set-invert', 'set-bob']) {
+        $(id).addEventListener('input', () => this.applySettingsUI()); $(id).addEventListener('change', () => this.applySettingsUI());
+      }
       u.btnCodex.addEventListener('click', () => this.openCodex('weapons'));
       u.btnSetupGuide.addEventListener('click', () => this.openGuide());
       u.btnSetupCodex.addEventListener('click', () => this.openCodex('weapons'));
@@ -1038,6 +1088,10 @@
       });
 
       window.addEventListener('keydown', (ev) => {
+        if (this.settingsOpen) {
+          if (ev.code === 'Escape') { ev.preventDefault(); this.closeSettings(); }
+          return;
+        }
         if (this.guideOpen) {
           if (ev.code === 'Escape') { ev.preventDefault(); this.closeGuide(); }
           return;
