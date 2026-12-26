@@ -365,6 +365,8 @@
         statBonus: {}, items: [], inventory: [],
         wave: 1, waveTime: 0, waveDuration: B.waveDuration(1),
         traitCd: 0, resonance: 0, summons: [], summonCd: 0.8,
+        weaponCopies: {}, activeSkillCd: 0, activeSkillCdMax: 0, skillBuffTime: 0,
+        skillGuardTime: 0, skillGuardFactor: 1, skillRegenTime: 0, skillRegenRate: 0, firetailTime: 0, rapidTrack: null,
         waveKills: 0, totalKills: 0,
         waveGold: 0, totalGold: 0, waveXp: 0, totalXp: 0,
         goldRemainder: 0,
@@ -503,6 +505,9 @@
       run.summons = [];
       run.summonCd = 0.8;
       run.traitCd = Math.max(0, run.traitCd || 0);
+      run.activeSkillCd = 0; run.activeSkillCdMax = 0; run.skillBuffTime = 0; run.skillGuardTime = 0; run.skillGuardFactor = 1;
+      run.skillRegenTime = 0; run.skillRegenRate = 0; run.firetailTime = 0; run.rapidTrack = null;
+      for (const k of ['sporefeed', 'thundercharge', 'school_blade', 'school_blast', 'school_element']) run.mechanicCd[k] = 0;
       run.inventory.forEach((w, i) => {
         w.cd = 0.15 + Math.random() * 0.22;
         w.flash = 0;
@@ -1274,6 +1279,7 @@
     healPlayer(amount, silent) {
       const run = this.run;
       if (!run || run.dead) return 0;
+      if (B.weaponSchoolCounts(run.inventory).spirit >= 2) amount *= 1.25;
       const before = run.hp;
       run.hp = Math.min(run.maxHp, run.hp + amount);
       const got = run.hp - before;
@@ -1467,6 +1473,9 @@
       if (!run) return { merged: false, tier };
       const def = WEAPON_BY_ID[id];
       if (!def) return { merged: false, tier };
+      if (!run.weaponCopies) run.weaponCopies = {};
+      const copies = (run.weaponCopies[id] || 0) + 1;
+      run.weaponCopies[id] = copies;
       run.inventory.push({
         uid: this.uid++, id, tier: clamp(tier || 0, 0, 3), cd: 0.12, flash: 1, targetAngle: 0
       });
@@ -1494,6 +1503,9 @@
       }
       if (merged && !quiet && this.cb.onToast) {
         this.cb.onToast(`${def.name} 合成为 ${B.TIERS[topTier].name} ${B.TIERS[topTier].short}！`, 'merge');
+      }
+      if (!quiet && (copies === 2 || copies === 4) && this.cb.onToast) {
+        this.cb.onToast(`${def.name} 同名专精 ${copies === 4 ? '★★' : '★'}：该武器本体伤害 ${copies === 4 ? '+10%' : '+5%'}`, 'merge');
       }
       return { merged, tier: topTier };
     }
@@ -1539,11 +1551,35 @@
       return 0;
     }
 
-    rollOffer(clearedWave, exclusions, forceKind) {
+    rollOffer(clearedWave, exclusions, forceKind, allowEcho) {
       const run = this.run;
       const luck = run.stats.luck || 0;
       const full = run.inventory.length >= 6;
       const ownedMatch = run.inventory.filter(w => w.tier < 3 && this.canAcquireWeapon(w.id, w.tier));
+      // v4.5 回响：每间补给站最多触发一次，同种买得越多、越常出现同品级可合成武器。
+      if (allowEcho && !this._echoTried && forceKind !== 'item') {
+        this._echoTried = true;
+        const e = [], seenEcho = new Set();
+        for (const w of run.inventory) {
+          if (seenEcho.has(w.id) || w.tier >= 3 || exclusions.weaponBases.has(w.id) || !WEAPON_BY_ID[w.id]) continue;
+          seenEcho.add(w.id);
+          e.push(w.id);
+        }
+        if (e.length) {
+          const copies = id => (run.weaponCopies && run.weaponCopies[id]) || 1;
+          const maxCopies = Math.max(...e.map(copies));
+          const chance = Math.min(0.85, 0.40 + 0.12 * Math.max(0, maxCopies - 1));
+          if (Math.random() < chance) {
+            let total = 0; for (const id of e) total += copies(id);
+            let r = Math.random() * total, picked = e[0];
+            for (const id of e) { r -= copies(id); if (r <= 0) { picked = id; break; } }
+            const tiers = [...new Set(run.inventory.filter(w => w.id === picked && w.tier < 3).map(w => w.tier))].sort((a, b) => a - b);
+            const tier = tiers[randInt(0, tiers.length - 1)];
+            exclusions.weaponBases.add(picked);
+            return { uid: this.uid++, kind: 'weapon', baseId: picked, tier, price: B.WEAPON_PRICES[tier], bought: false, locked: false, echo: true, echoChance: chance };
+          }
+        }
+      }
       let kind = forceKind || (Math.random() < 0.42 ? 'weapon' : 'item');
       if (kind === 'weapon') {
         if (exclusions.weaponBases.size >= B.WEAPONS.length) kind = 'item';
@@ -1562,7 +1598,8 @@
             fixedTier = pick.tier;
           }
         } else {
-          if (ownedMatch.length && Math.random() < 0.52) {
+          const maxOwnedCopies = ownedMatch.length ? Math.max(...ownedMatch.map(w => (run.weaponCopies && run.weaponCopies[w.id]) || 1)) : 0;
+          if (ownedMatch.length && Math.random() < Math.min(0.68, 0.22 + 0.08 * maxOwnedCopies)) {
             const choices = shuffle(ownedMatch.filter(w => !exclusions.weaponBases.has(w.id)));
             if (choices.length) baseId = choices[0].id;
           }
@@ -1570,10 +1607,15 @@
             const choices = B.WEAPONS.filter(w => !exclusions.weaponBases.has(w.id));
             if (!choices.length) kind = 'item';
             else {
-              // 已拥有武器的同名同品质更容易出现，鼓励合成。
-              const eligible = choices.filter(w => ownedMatch.some(o => o.id === w.id));
-              const pickPool = eligible.length && Math.random() < 0.45 ? eligible.concat(choices) : choices;
-              baseId = pickPool[randInt(0, pickPool.length - 1)].id;
+              // 平滑权重：已拥有同名 1 份 1.5、2 份 1.9、3 份 2.3…上限 3.0；未拥有 1.0。
+              const weights = choices.map(w => { const n = (run.weaponCopies && run.weaponCopies[w.id]) || 0; return n > 0 && ownedMatch.some(o => o.id === w.id) ? Math.min(3, 1.5 + 0.4 * (n - 1)) : 1; });
+              let totalW = weights.reduce((a, b) => a + b, 0), rr = Math.random() * totalW, pi = 0;
+              for (let i = 0; i < choices.length; i++) { rr -= weights[i]; if (rr <= 0) { pi = i; break; } }
+              baseId = choices[pi].id;
+              if (ownedMatch.some(o => o.id === baseId) && Math.random() < 0.40) {
+                const ts = [...new Set(run.inventory.filter(w => w.id === baseId && w.tier < 3).map(w => w.tier))].sort((a, b) => a - b);
+                if (ts.length) fixedTier = ts[randInt(0, ts.length - 1)];
+              }
             }
           }
         }
@@ -1657,13 +1699,14 @@
       }
       this.carriedLocks = [];
       const ex = this.makeExclusions(offers);
+      this._echoTried = false;
       let guard = 0;
       while (offers.length < 4 && guard++ < 100) {
         const idx = offers.length;
         let forceKind = null;
         if (idx === 0 && clearedWave <= 2) forceKind = 'weapon';
         if (idx === 3) forceKind = 'item';
-        const offer = this.rollOffer(clearedWave, ex, forceKind);
+        const offer = this.rollOffer(clearedWave, ex, forceKind, true);
         offers.push(offer);
       }
       this.applyWishOffer(offers, clearedWave);
@@ -1754,7 +1797,8 @@
         }
       }
       const next = [];
-      for (let i = 0; i < 4; i++) next[i] = kept[i] || this.rollOffer(shop.clearedWave, ex, null);
+      this._echoTried = false;
+      for (let i = 0; i < 4; i++) next[i] = kept[i] || this.rollOffer(shop.clearedWave, ex, null, true);
       this.applyWishOffer(next, shop.clearedWave);
       shop.offers = next;
       B.audio.sfx('click');
@@ -1893,6 +1937,10 @@
       const mv = this.getMoveInput();
       if (mv.len > 0) { p.lastMoveX = mv.x; p.lastMoveY = mv.y; }
       let speed = 250 * Math.max(0.45, 1 + run.stats.speed / 100);
+      const moveTrait = run.character && run.character.trait;
+      if (moveTrait && moveTrait.id === 'sunny' && run.hp >= run.maxHp * 0.7) speed *= 1.05;
+      if (moveTrait && moveTrait.id === 'firetail') speed *= 1.06;
+      if (run.character && run.character.skill && run.character.skill.id === 'ying' && (run.skillBuffTime || 0) > 0) speed *= 1.5;
       if (run.shield > 0 && run.mechanics && run.mechanics.overbloom >= 2) speed *= 1.1;
       let hazardSlow = 1;
       for (const h of this.hazards) {
@@ -2349,6 +2397,25 @@
       return bestBoss || bestOther;
     }
 
+    weaponBaseMult(run, def) {
+      const copies = (run.weaponCopies && run.weaponCopies[def.id]) || 1;
+      let m = copies >= 4 ? 1.10 : (copies >= 2 ? 1.05 : 1);
+      const sc = B.weaponSchoolCounts(run.inventory);
+      if (def.school === 'trick' && sc.trick >= 2) m *= 1.10;
+      if (def.school === 'blast' && sc.blast >= 2) m *= 1.10;
+      return m;
+    }
+
+    weaponSpeedFactor(run) {
+      let f = Math.max(0.3, 1 + (run.stats.attackSpeed || 0) / 100);
+      const sc = B.weaponSchoolCounts(run.inventory), trait = run.character && run.character.trait;
+      if (sc.rapid >= 2) f += 0.08;
+      if (trait && trait.id === 'sunny' && run.hp >= run.maxHp * 0.7) f += 0.08;
+      if (trait && trait.id === 'firetail' && (run.firetailTime || 0) > 0) f += 0.15;
+      if (run.character && run.character.skill && run.character.skill.id === 'aya' && (run.skillBuffTime || 0) > 0) f += 0.25;
+      return Math.max(0.3, f);
+    }
+
     updateWeapons(dt) {
       const run = this.run, p = run.player;
       for (const w of run.inventory) {
@@ -2362,7 +2429,7 @@
         const target = this.nearestEnemy(p.x, p.y, range + 16, null, def.type === 'aura');
         if (!target) continue;
         const angle = Math.atan2(target.y - p.y, target.x - p.x);
-        const cd = Math.max(0.08, nums.cd / Math.max(0.3, 1 + (run.stats.attackSpeed || 0) / 100));
+        const cd = Math.max(0.08, nums.cd / this.weaponSpeedFactor(run));
         w.cd = cd;
         w.flash = 1;
         w.targetAngle = angle;
@@ -2374,8 +2441,9 @@
 
     fireWeapon(def, w, target, range, nums, angle) {
       const run = this.run, p = run.player;
-      const dmgBase = nums.dmg * (1 + (run.stats.damage || 0) / 100);
-      const critChance = Math.min(0.95, ((run.stats.crit || 0) + (def.crit || 0)) / 100);
+      const sc = B.weaponSchoolCounts(run.inventory);
+      const dmgBase = nums.dmg * (1 + (run.stats.damage || 0) / 100) * this.weaponBaseMult(run, def);
+      const critChance = Math.min(0.95, ((run.stats.crit || 0) + (def.crit || 0)) / 100 + (sc.blade >= 2 ? 0.05 : 0));
       const critMult = 1.5 + (run.stats.critDmg || 0) / 100;
       const kb = def.knockback || 0;
       const tier = w.tier;
@@ -2821,15 +2889,15 @@
         if (!w.orbitHitTimes) w.orbitHitTimes = new Map();
         if (w.orbitHitTimes.size > 600) w.orbitHitTimes.clear();
         const nums = B.weaponNumbers(def, w.tier);
-        const speedFactor = Math.max(0.4, 1 + (run.stats.attackSpeed || 0) / 100);
+        const speedFactor = this.weaponSpeedFactor(run);
         const hitInterval = Math.max(0.12, nums.cd / speedFactor);
         const spin = (9.2 + w.tier * 0.45) * Math.min(1.85, 0.82 + speedFactor * 0.18);
         w.orbitAngle = (w.orbitAngle || 0) + spin * dt;
         const orbitR = nums.range * (1 + (run.stats.range || 0) / 100);
         w.orbitRadius = orbitR;
         const count = nums.count;
-        const dmgBase = nums.dmg * (1 + (run.stats.damage || 0) / 100);
-        const critChance = Math.min(0.95, ((run.stats.crit || 0) + (def.crit || 0)) / 100);
+        const dmgBase = nums.dmg * (1 + (run.stats.damage || 0) / 100) * this.weaponBaseMult(run, def);
+        const critChance = Math.min(0.95, ((run.stats.crit || 0) + (def.crit || 0)) / 100 + (B.weaponSchoolCounts(run.inventory).blade >= 2 ? 0.05 : 0));
         const critMult = 1.5 + (run.stats.critDmg || 0) / 100;
         for (let i = 0; i < count; i++) {
           const a = w.orbitAngle + i * TAU / count;
@@ -2986,7 +3054,7 @@
         s.angle = angle;
         this.spawnProjectile({
           x: s.x, y: s.y, angle, speed: 1100, radius: 5,
-          damage: Math.max(4, (run.lastAttackBase || 8) * 0.8),
+          damage: Math.max(4, (run.lastAttackBase || 8) * 0.8 * (s.strong ? 1.2 : 1)),
           critChance: 0, critMult: 1.5, pierce: 1, knockback: 8,
           color: '#c8f58a', kind: 'bamboo', life: 420 / 1100 + 0.16,
           weaponId: 'trait_bamboo', mechanicDerived: true
@@ -3473,11 +3541,82 @@
       this.shake = Math.max(this.shake, shake + (crit ? 0.4 : 0));
     }
 
+    castCharacterSkill() {
+      const run = this.run;
+      if (!run || this.state !== 'wave' || run.dead || !run.character || !run.character.skill) return false;
+      if ((run.activeSkillCd || 0) > 0) return false;
+      const sk = run.character.skill, p = run.player, sc = B.weaponSchoolCounts(run.inventory);
+      const cd = sk.cd * (sc.spirit >= 4 ? 0.85 : 1);
+      run.activeSkillCd = cd; run.activeSkillCdMax = cd;
+      const power = 1 + 0.03 * Math.max(0, (run.level || 1) - 1);
+      const base = Math.max(12, run.lastAttackBase || 12) * power;
+      const spirit = sc.spirit >= 2 ? 1.25 : 1;
+      if (sk.id === 'aya') {
+        this.healPlayer(run.maxHp * 0.15, false);
+        run.skillBuffTime = 6;
+      } else if (sk.id === 'lili') {
+        run.skillGuardTime = 5; run.skillGuardFactor = 0.8;
+        run.shield = Math.max(run.shield || 0, run.maxHp * 0.25 * spirit);
+        run.shieldTime = Math.max(run.shieldTime || 0, 5);
+        this.explodeArea(p.x, p.y, 170, base * 0.5, { color: '#ffe0a8', mechanicDerived: true, weaponId: 'skill_lili' });
+      } else if (sk.id === 'ying') {
+        run.invuln = Math.max(run.invuln || 0, 0.6); run.skillBuffTime = 2.5; run.dashCd = 0;
+        this.explodeArea(p.x, p.y, 170, base * 1.2, { color: '#9fe8ff', mechanicDerived: true, weaponId: 'skill_ying' });
+      } else if (sk.id === 'bao') {
+        this.explodeArea(p.x, p.y, 200, base * 0.8, { color: '#b9f58b', mechanicDerived: true, weaponId: 'skill_bao' });
+        for (const e of this.enemies) if (!e.dead && Math.hypot(e.x - p.x, e.y - p.y) <= 220 + e.r * 0.5) {
+          e.slowTime = Math.max(e.slowTime || 0, 3); e.slowFactor = Math.min(e.slowFactor || 1, 0.8);
+        }
+        run.skillRegenTime = 5; run.skillRegenRate = run.maxHp * 0.015 * spirit;
+      } else if (sk.id === 'jue') {
+        const list = this.enemies.filter(e => !e.dead && e.spawnT <= 0 && Math.hypot(e.x - p.x, e.y - p.y) <= 500)
+          .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)).slice(0, 5);
+        if (!list.length) this.addFxRing(p.x, p.y, 20, 130, 0.45, '#ffe36b');
+        for (const e of list) {
+          this.addFxRing(e.x, e.y, e.r + 10, e.r + 95, 0.35, '#ffe36b');
+          this.explodeArea(e.x, e.y, 90, base * 0.9, { color: '#ffe36b', mechanicDerived: true, weaponId: 'skill_jue' });
+          if (!e.dead) e.stun = Math.max(e.stun || 0, e.boss ? 0.3 : 0.6);
+        }
+      } else if (sk.id === 'ouou') {
+        run.skillGuardTime = 4; run.skillGuardFactor = 0.75;
+        run.skillRegenTime = 4; run.skillRegenRate = run.maxHp * 0.02 * spirit;
+        run.traitCd = 0;
+        this.zones.push({ type: 'lotus', x: p.x, y: p.y, r: 140, life: 3, maxLife: 3, tick: 0, heal: 1.5 * spirit, slowFactor: 0.8, color: '#8fe3cc', seed: Math.random() * 10 });
+      } else if (sk.id === 'zhusun') {
+        if (!run.summons) run.summons = [];
+        for (let i = 0; i < 2; i++) {
+          const side = i ? 1 : -1;
+          run.summons.push({ x: clamp(p.x + side * (104 + i * 18), ARENA.x + 24, ARENA.x + ARENA.w - 24), y: clamp(p.y + 46, ARENA.y + 24, ARENA.y + ARENA.h - 24), life: 12, maxLife: 12, cd: 0.08 + i * 0.14, phase: Math.random() * TAU, strong: true });
+        }
+        for (const s of run.summons) s.cd = Math.min(s.cd || 0, 0.08);
+      } else if (sk.id === 'songzhen') {
+        const list = this.enemies.filter(e => !e.dead && e.spawnT <= 0 && Math.hypot(e.x - p.x, e.y - p.y) <= 500).slice(0, 4);
+        for (const e of list) {
+          e.shellTime = Math.max(e.shellTime || 0, e.boss ? 0.4 : 1.5); e.shellVuln = Math.max(e.shellVuln || 1, 1.15); e.shellBase = base * 0.9;
+          this.addFxRing(e.x, e.y, e.r + 4, e.r + 46, 0.3, '#ffd07a');
+        }
+      }
+      this.addFxRing(p.x, p.y, 18, 128, 0.45, sk.color || '#ffe28a');
+      this.addBurst(p.x, p.y, 14, sk.color || '#ffe28a', 170);
+      this.addFloatText(p.x, p.y - 58, sk.name, sk.color || '#ffe28a', 21);
+      B.audio.sfx('levelup');
+      return true;
+    }
+
     updateMechanics(dt) {
       const run = this.run;
       if (!run) return;
       const cds = run.mechanicCd || (run.mechanicCd = {});
       for (const k of ['backlash', 'dash_nova', 'firefly']) cds[k] = Math.max(0, (cds[k] || 0) - dt);
+      for (const k of ['sporefeed', 'thundercharge', 'school_blade', 'school_blast', 'school_element', 'school_blunt']) cds[k] = Math.max(0, (cds[k] || 0) - dt);
+      run.activeSkillCd = Math.max(0, (run.activeSkillCd || 0) - dt);
+      run.skillBuffTime = Math.max(0, (run.skillBuffTime || 0) - dt);
+      run.skillGuardTime = Math.max(0, (run.skillGuardTime || 0) - dt);
+      run.firetailTime = Math.max(0, (run.firetailTime || 0) - dt);
+      if ((run.skillRegenTime || 0) > 0) {
+        run.skillRegenTime = Math.max(0, run.skillRegenTime - dt);
+        if ((run.skillRegenRate || 0) > 0) this.healPlayer(run.skillRegenRate * dt, true);
+      }
       const ready = run.mechanicReady || (run.mechanicReady = {});
       if (ready.backlash > 0) ready.backlash = Math.max(0, ready.backlash - dt);
       if (run.shield > 0) {
@@ -3687,6 +3826,48 @@
       B.audio.sfx('shoot_bow');
     }
 
+    applyWeaponSchoolOnHit(e, actual, crit, opts, directDef) {
+      const run = this.run;
+      if (!run || !directDef || opts.mechanicDerived || e.dead) return;
+      const sc = B.weaponSchoolCounts(run.inventory), cds = run.mechanicCd || (run.mechanicCd = {});
+      const school = directDef.school;
+      if (crit && sc.blade >= 4 && (cds.school_blade || 0) <= 0) {
+        cds.school_blade = 0.8;
+        this.explodeArea(e.x, e.y, 150, actual * 0.6, { color: '#ff9db0', mechanicDerived: true, weaponId: 'school_blade', excludeUid: e.uid });
+      }
+      if (sc.trick >= 4 && school === 'trick') e.trickMarkUntil = (this.worldTime || 0) + 2;
+      if (sc.rapid >= 4 && school === 'rapid') {
+        const now = this.worldTime || 0;
+        if (!run.rapidTrack || run.rapidTrack.uid !== e.uid || run.rapidTrack.expire < now) run.rapidTrack = { uid: e.uid, count: 0, expire: now + 3 };
+        run.rapidTrack.count++;
+        if (run.rapidTrack.count >= 6) {
+          run.rapidTrack.count = 0; run.rapidTrack.expire = now + 3;
+          this.hitEnemy(e, actual * 0.6, { mechanicDerived: true, noCrit: true, noLifesteal: true, source: 'school_rapid' });
+        }
+      }
+      if (sc.element >= 4 && (cds.school_element || 0) <= 0 && (e.burnTime > 0 || (e.slowTime || 0) > 0 || e.stun > 0 || e.shellTime > 0)) {
+        cds.school_element = 2;
+        this.explodeArea(e.x, e.y, 100, actual * 0.35, { color: '#ffe276', mechanicDerived: true, weaponId: 'school_element', excludeUid: e.uid });
+      }
+      if (sc.blast >= 4 && school === 'blast' && (cds.school_blast || 0) <= 0) {
+        cds.school_blast = 2.5;
+        this.explodeArea(e.x, e.y, 70, actual * 0.2, { color: '#ffa65c', mechanicDerived: true, weaponId: 'school_blast', excludeUid: e.uid });
+      }
+      if (sc.blunt >= 4 && (cds.school_blunt || 0) <= 0 && ((e.stun || 0) > 0 || (e.slowTime || 0) > 0 || (e.shellTime || 0) > 0)) {
+        cds.school_blunt = 1;
+        run.shield = Math.max(run.shield || 0, 2); run.shieldTime = Math.max(run.shieldTime || 0, 2);
+      }
+      if (crit && run.character && run.character.trait && run.character.trait.id === 'thundercharge' && (cds.thundercharge || 0) <= 0) {
+        const c = run.mechanicCounters || (run.mechanicCounters = {});
+        c.thundercharge = (c.thundercharge || 0) + 1;
+        if (c.thundercharge >= 5) {
+          c.thundercharge = 0; cds.thundercharge = 1;
+          this.explodeArea(e.x, e.y, 90, actual * 0.5, { color: '#ffe36b', mechanicDerived: true, weaponId: 'school_thunder' });
+          this.addFxRing(e.x, e.y, e.r + 3, e.r + 50, 0.25, '#ffe36b');
+        }
+      }
+    }
+
     hitEnemy(e, baseDmg, opts) {
       opts = opts || {};
       if (!e || e.dead) return 0;
@@ -3715,9 +3896,18 @@
         dmg *= opts.critMult || 1.5;
       }
       if (run && e.shellTime > 0) dmg *= (e.shellVuln || 1.15);
-      if (run && run.character && run.character.trait && run.character.trait.id === 'resin') {
+      if (run && directDef && !opts.mechanicDerived) {
+        const sc = B.weaponSchoolCounts(run.inventory), defSchool = directDef.school;
         const controlled = e.stun > 0 || (e.slowTime || 0) > 0 || (e.shellTime || 0) > 0;
-        if (controlled) dmg *= 1.15;
+        if (controlled) {
+          let ctrl = 0;
+          if (run.character && run.character.trait && run.character.trait.id === 'resin') ctrl += 0.15;
+          if (sc.control >= 4) ctrl += 0.15;
+          if (ctrl > 0) dmg *= 1 + Math.min(0.25, ctrl);
+        }
+        if (sc.element >= 2 && (e.burnTime > 0 || (e.slowTime || 0) > 0 || e.stun > 0 || e.shellTime > 0)) dmg *= sc.element >= 4 ? 1.15 : 1.10;
+        if (sc.trick >= 4 && defSchool === 'trick' && (e.trickMarkUntil || 0) > (this.worldTime || 0)) dmg *= 1.12;
+        if (sc.blunt >= 4 && controlled) dmg *= 1.15;
       }
       if (!opts.trueDamage) dmg *= (1 - (e.dmgReduction || 0));
       const actual = Math.max(1, Math.round(dmg));
@@ -3755,11 +3945,20 @@
       if (run) {
         run.damageDealt = (run.damageDealt || 0) + actual;
         if (opts.knockback && opts.dirx != null && !e.boss) {
-          const push = opts.knockback * (e.elite ? 0.55 : 1) * (e.stun > 0 ? 1.25 : 1);
+          let push = opts.knockback * (e.elite ? 0.55 : 1) * (e.stun > 0 ? 1.25 : 1);
+          if (directDef && B.weaponSchoolCounts(run.inventory).blunt >= 2) push *= 1.15;
           e.x += opts.dirx * push;
           e.y += opts.diry * push;
         }
-        if (opts.stun && !e.boss) e.stun = Math.max(e.stun || 0, opts.stun);
+        if (opts.stun && !e.boss) {
+          let st = opts.stun;
+          if (directDef) {
+            const sc = B.weaponSchoolCounts(run.inventory);
+            if (sc.control >= 2) st *= 1.2;
+            if (sc.blunt >= 2) st *= 1.15;
+          }
+          e.stun = Math.max(e.stun || 0, st);
+        }
         if (!opts.noLifesteal && run.stats.lifesteal > 0 && Math.random() < Math.min(0.25, run.stats.lifesteal / 100)) {
           this.healPlayer(1, true);
           if (Math.random() < 0.26) this.addFloatText(run.player.x, run.player.y - 28, '+1', '#9dffb0', 15);
@@ -3787,6 +3986,7 @@
         run.mechanicCd.backlash = rank >= 2 ? 3 : 4;
         this.triggerBacklash(baseDmg, rank);
       }
+      if (directDef && !opts.mechanicDerived) this.applyWeaponSchoolOnHit(e, actual, crit, opts, directDef);
       if (e.hp <= 0) this.killEnemy(e);
       else if (e.boss && e.kind === 'boss_final' && this.run.mode !== 'guard' && !e.enraged && e.hp / e.maxHp <= 0.5) {
         e.enraged = true;
@@ -3809,6 +4009,12 @@
       e.frostTime = 0;
       if (burnTime > 0) { e.burnTime = 0; e.burnDps = 0; e.burnAccum = 0; }
       if (run) {
+        const wasControlled = (e.stun || 0) > 0 || (e.slowTime || 0) > 0 || (e.shellTime || 0) > 0;
+        if (run.character && run.character.trait && run.character.trait.id === 'sporefeed' && wasControlled && !(run.mechanicCd && (run.mechanicCd.sporefeed || 0) > 0)) {
+          if (!run.mechanicCd) run.mechanicCd = {};
+          run.mechanicCd.sporefeed = 1;
+          this.healPlayer(run.maxHp * 0.015, true);
+        }
         run.waveKills++;
         run.totalKills++;
         if (run.inventory && run.inventory.some(w => w.id === 'bronze_gong')) {
@@ -4354,17 +4560,23 @@
           this.addFxRing(p.x, p.y, 14, 38, 0.22, '#baf6ef');
         }
       }
-      const dodge = Math.min(0.45, (run.stats.dodge || 0) / 100);
+      const dodgeBonus = (run.character && run.character.skill && run.character.skill.id === 'ying' && (run.skillBuffTime || 0) > 0) ? 0.35 : 0;
+      const dodge = Math.min(0.75, (run.stats.dodge || 0) / 100 + dodgeBonus);
       if (Math.random() < dodge) {
         run.invuln = 0.3;
+        run.firetailTime = 2;
         this.addFloatText(p.x, p.y - 34, '闪避', '#cfdbff', 24);
         this.addFxRing(p.x, p.y, 16, 44, 0.25, '#cfdbff');
         B.audio.sfx('dodge');
         return false;
       }
-      const armor = run.stats.armor || 0;
+      let armor = run.stats.armor || 0;
+      if (run.character && run.character.trait && run.character.trait.id === 'ironhide') {
+        armor += Math.min(6, Math.floor(Math.max(0, 1 - run.hp / Math.max(1, run.maxHp)) / 0.2) * 2);
+      }
       const reduction = Math.min(0.75, Math.max(0, armor) / (Math.max(0, armor) + 28));
       let dmg = Math.max(1, Math.round(amount * (1 - reduction)));
+      if ((run.skillGuardTime || 0) > 0) dmg = Math.max(1, Math.round(dmg * (run.skillGuardFactor || 1)));
       let absorbed = 0;
       if (run.shield > 0) {
         absorbed = Math.min(run.shield, dmg);

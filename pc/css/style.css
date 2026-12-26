@@ -1262,3 +1262,28 @@ kbd {
 .home-hero-card .hh-line { font-size: 11px; color: #9dc9b9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .home-hero-card .hh-line b { color: #ffdc86; font-weight: 800; }
 .home-secondary { flex-wrap: wrap; max-width: 500px; }
+
+/* =========================================================
+   v4.5：武器流派、回响/专精与角色技能
+   ========================================================= */
+.char-skill { display: block; margin-top: 6px; padding: 7px 9px; border-radius: 9px; border: 1px solid rgba(132, 228, 255, .25); background: rgba(47, 117, 139, .16); color: #b9eaff; font-size: 10px; line-height: 1.5; }
+.char-skill i { display: block; margin-bottom: 2px; font-style: normal; font-weight: 900; color: #e1f8ff; letter-spacing: .3px; }
+.build-schools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.build-school { display: flex; gap: 8px; align-items: flex-start; padding: 9px 10px; border-radius: 12px; border: 1px solid rgba(152, 230, 207, .13); background: rgba(255, 255, 255, .025); opacity: .72; }
+.build-school.active { opacity: 1; border-color: color-mix(in srgb, var(--sc, #7ee5bd) 55%, transparent); background: color-mix(in srgb, var(--sc, #7ee5bd) 11%, transparent); }
+.school-glyph { display: grid; place-items: center; width: 28px; height: 28px; flex: 0 0 28px; border-radius: 9px; color: #061c18; font-weight: 900; background: var(--sc, #84efc1); }
+.build-school div { min-width: 0; }
+.build-school b { display: flex; align-items: center; gap: 6px; color: #ecfff7; font-size: 13px; }
+.build-school b em { font-style: normal; font-weight: 800; font-size: 10px; color: #ffdf8f; }
+.build-school p { margin: 3px 0 0; font-size: 10px; line-height: 1.45; color: #91bcae; }
+.offer-school { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin: 7px 0 3px; padding: 5px 7px; border-radius: 8px; background: color-mix(in srgb, var(--sc, #7ee5bd) 11%, transparent); border: 1px solid color-mix(in srgb, var(--sc, #7ee5bd) 35%, transparent); font-size: 10px; }
+.offer-school b { color: var(--sc, #9ff5d2); }
+.offer-school span { color: #badccf; }
+.offer-school em { margin-left: auto; color: #ffe292; font-style: normal; font-weight: 800; }
+.offer-echo { margin: 4px 0; padding: 5px 8px; border-radius: 8px; border: 1px solid rgba(255, 216, 130, .42); background: rgba(255, 205, 110, .12); color: #ffe59b; font-size: 11px; font-weight: 800; text-align: center; }
+.skill-fab { position: fixed; right: 28px; bottom: 100px; z-index: 150; width: 136px; min-height: 58px; padding: 8px 12px; border-radius: 16px; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; color: #06261f; background: linear-gradient(135deg, #b7ffe0, #6ee6b2); border: 1px solid rgba(230, 255, 240, .75); box-shadow: 0 10px 35px rgba(0, 0, 0, .35), 0 0 0 5px rgba(118, 232, 184, .09); }
+.skill-fab b { font-size: 14px; font-weight: 900; }
+.skill-fab small { font-size: 10px; font-weight: 800; opacity: .8; }
+.skill-fab:not(.ready) { filter: saturate(.35); background: linear-gradient(135deg, #284e49, #173331); color: #bde4d8; border-color: rgba(168, 228, 211, .25); }
+.skill-fab.hidden { display: none; }
+.character-grid { overflow-y: auto; align-content: start; grid-auto-rows: max-content; padding-right: 4px; }

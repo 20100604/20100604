@@ -386,6 +386,7 @@
           return `<span class="trait-chip ${v < 0 ? 'neg' : ''}">${m.name} ${v > 0 ? '+' : ''}${v}${m.unit}</span>`;
         }).join('');
         const traitHtml = ch.trait ? `<span class="char-trait"><i>角色特性 · ${ch.trait.name}</i>${ch.trait.desc}</span>` : '';
+        const skillHtml = ch.skill ? `<span class="char-skill"><i>专属技能 · F · ${ch.skill.name}（${ch.skill.cd}秒）</i>${ch.skill.desc}</span>` : '';
         return `<button type="button" class="char-card" data-char="${ch.id}" aria-pressed="false" title="${ch.blurb}"
           style="--accent:${ch.palette.accent};--c-body:${ch.palette.body};--c-dark:${ch.palette.dark};--c-light:${ch.palette.light}">
           <span class="char-glow"></span>
@@ -395,7 +396,7 @@
           <span class="char-blurb">${ch.blurb}</span>
           <span class="char-traits">${chips}</span>
           <span class="char-style"><i>战斗风格</i>${ch.style}</span>
-          ${traitHtml}
+          ${traitHtml}${skillHtml}
           <span class="char-weapon">
             <span class="char-weapon-label">初始武器</span>
             <span class="char-weapon-icon">${iconOfWeapon(ch.weapon)}</span>
@@ -727,15 +728,17 @@
           (wish ? `<span class="wish">✦ 祈愿 · ${wish.name}</span>` : '');
 
       const typeNames = { ranged: '远程', melee: '近战', orbit: '环绕', aura: '光环' };
+      const schoolCounts = B.weaponSchoolCounts(run.inventory);
       const weaponsHtml = run.inventory.map(w => {
         const def = B.WEAPON_BY_ID[w.id];
         if (!def) return '';
         const nums = B.weaponNumbers(def, w.tier), ti = B.TIERS[w.tier];
+        const schoolDef = B.WEAPON_SCHOOLS[def.school]; const copies = (run.weaponCopies && run.weaponCopies[w.id]) || 1;
         return `<div class="build-weapon" style="--wc:${def.color}">
           <span class="build-weapon-icon">${iconOfWeapon(w.id)}</span>
           <div class="build-weapon-main">
             <div><b>${def.name}</b><em>${ti.name} ${ti.short}</em></div>
-            <p>${typeNames[def.type] || '武器'} · ${def.tag} · 约 ${nums.dps} DPS · 间隔 ${nums.cd}s</p>
+            <p>${typeNames[def.type] || '武器'} · ${def.tag} · 约 ${nums.dps} DPS · 间隔 ${nums.cd}s${schoolDef ? ` · ${schoolDef.glyph}${schoolDef.name}` : ''} · 同名×${copies}${copies >= 4 ? ' ★★' : (copies >= 2 ? ' ★' : '')}</p>
           </div>
         </div>`;
       }).join('');
@@ -760,6 +763,12 @@
         </div>`;
       }).join('');
 
+      const schoolHtml = Object.entries(B.WEAPON_SCHOOLS).map(([sid, sd]) => {
+        const count = schoolCounts[sid] || 0, active = count >= 4 ? 4 : (count >= 2 ? 2 : 0);
+        return `<div class="build-school ${active ? 'active' : ''}" style="--sc:${sd.color}" title="${sd.two}；${sd.four}">
+          <span class="school-glyph">${sd.glyph}</span><div><b>${sd.name} <em>${count}/4</em></b><p>${active >= 4 ? '4件：' + sd.four : (active >= 2 ? '2件：' + sd.two + ' · 下一档 4件' : '2件：' + sd.two)}</p></div>
+        </div>`;
+      }).join('');
       const specialIds = [];
       for (const id of run.items) {
         const item = B.ITEM_BY_ID[id];
@@ -774,6 +783,10 @@
         <section class="build-section">
           <div class="build-section-head"><h3>武器</h3><span>同名同阶可合成 · 品质越高越强</span><b>${run.inventory.length} / 6</b></div>
           <div class="build-weapons">${weaponsHtml || '<div class="build-empty">行囊里还没有武器。</div>'}</div>
+        </section>
+        <section class="build-section">
+          <div class="build-section-head"><h3>武器流派</h3><span>按不同基础武器计数 · 2 / 4 件激活羁绊</span><b>${Object.values(schoolCounts).filter(x => x >= 2).length} 个流派生效</b></div>
+          <div class="build-schools">${schoolHtml}</div>
         </section>
         <section class="build-section">
           <div class="build-section-head"><h3>奇物共鸣</h3><span>同套系 3 / 6 件触发 · 祈愿后下一店必出该套系奇物</span><b>${run.items.length} 件奇物</b></div>
@@ -945,6 +958,8 @@
       u.btnStart.addEventListener('click', () => this.openSetup('home'));
       u.btnGuard.addEventListener('click', () => this.openSetup('home', 'guard'));
       u.btnGuide.addEventListener('click', () => this.openGuide());
+      const skillBtn = document.getElementById('btn-hud-skill');
+      if (skillBtn) skillBtn.addEventListener('click', () => this.game.castCharacterSkill());
       u.btnCodex.addEventListener('click', () => this.openCodex('weapons'));
       u.btnSetupGuide.addEventListener('click', () => this.openGuide());
       u.btnSetupCodex.addEventListener('click', () => this.openCodex('weapons'));
@@ -1098,6 +1113,9 @@
           return;
         }
         const st = this.game.state;
+        if ((st === 'wave' || st === 'paused') && ev.code === 'KeyF' && !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+          ev.preventDefault(); this.game.castCharacterSkill(); return;
+        }
         if ((st === 'wave' || st === 'guardprep') && ev.code === 'KeyB' && !ev.repeat) {
           ev.preventDefault(); this.openBuild(); return;
         }
@@ -1162,6 +1180,17 @@
       }).join('');
     }
 
+    updateSkillHud(game) {
+      const btn = document.getElementById('btn-hud-skill');
+      if (!btn) return;
+      const run = game && game.run, sk = run && run.character && run.character.skill;
+      if (!sk || (game.state !== 'wave' && game.state !== 'paused')) { btn.classList.add('hidden'); return; }
+      const cd = Math.max(0, run.activeSkillCd || 0);
+      btn.classList.remove('hidden'); btn.classList.toggle('ready', cd <= 0);
+      btn.innerHTML = `<b>${sk.name}</b><small>${cd > 0 ? cd.toFixed(1) + 's' : 'F · 就绪'}</small>`;
+      btn.title = `${sk.name}：${sk.desc}（冷却 ${sk.cd} 秒）`;
+    }
+
     updateHud(game) {
       const run = game.run;
       if (!run || game.state === 'home' || game.state === 'end') return;
@@ -1190,6 +1219,7 @@
         }
       }
       this.renderMechanicHud(run);
+      this.updateSkillHud(game);
       let musicIntensity = 0;
       if (run.mode === 'guard' && run.guard) {
         const coreFrac = run.guard.core.hp / Math.max(1, run.guard.core.maxHp);
@@ -1428,7 +1458,7 @@
           <p>已经放进背包啦。</p>
         </article>`;
       }
-      let name, subtitle, desc, icon, statsHtml, kindLabel;
+      let name, subtitle, desc, icon, statsHtml, kindLabel, schoolHtml = '';
       if (o.kind === 'weapon') {
         const def = B.WEAPON_BY_ID[o.baseId];
         const nums = B.weaponNumbers(def, o.tier);
@@ -1437,6 +1467,10 @@
         subtitle = `${def.tag} · ${def.rankHint || ''}`;
         desc = def.desc;
         icon = `<span class="shop-weapon-art">${iconOfWeapon(o.baseId)}</span>`;
+        const sd = B.WEAPON_SCHOOLS[def.school], scount = B.weaponSchoolCounts(run.inventory)[def.school] || 0;
+        const copies = (run.weaponCopies && run.weaponCopies[o.baseId]) || 0;
+        if (sd) schoolHtml = `<div class="offer-school" style="--sc:${sd.color}" title="${sd.two}；${sd.four}"><b>${sd.glyph} ${sd.name}</b><span>${scount}/4 件${scount >= 4 ? ' · 4件羁绊已激活' : (scount >= 2 ? ' · 2件羁绊已激活' : '')}</span><em>${copies >= 4 ? '同名专精 ★★' : (copies >= 2 ? '同名专精 ★' : '')}</em></div>`;
+        if (o.echo) schoolHtml += `<div class="offer-echo">✦ 回响 · 与你已有的同名同阶，可合成</div>`;
         statsHtml = `
           <span><i>每秒伤害</i><b>${nums.dps}</b></span>
           <span><i>单次伤害</i><b>${nums.dmg}</b></span>
@@ -1494,6 +1528,7 @@
         </div>
         <div class="shop-card-name"><h3>${name}</h3><span>${subtitle}</span></div>
         <p class="shop-desc">${desc}</p>
+        ${schoolHtml}
         <div class="offer-stats ${o.kind === 'item' ? 'item-stats' : ''}">${statsHtml}</div>
         <div class="${noteClass}">${noteText}</div>
         ${resTrigger}

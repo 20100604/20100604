@@ -634,3 +634,16 @@ body.portrait-play .m-home-actions .m-btn.m-big span { font-size: 19px; }
 body.portrait-play .m-home-actions .m-btn.m-big small { font-size: 10px; }
 body.portrait-play .m-home-links { justify-content: center; gap: 5px; }
 body.portrait-play .m-home-foot { text-align: center; font-size: 9px; white-space: normal; }
+
+/* v3.8.0：武器流派/回响与手机专属技能按钮 */
+.m-offer-school { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; margin: 4px 0; padding: 4px 6px; border-radius: 7px; background: color-mix(in srgb, var(--sc, #7ee5bd) 12%, transparent); border: 1px solid color-mix(in srgb, var(--sc, #7ee5bd) 36%, transparent); font-size: 9px; line-height: 1.3; }
+.m-offer-school b { color: var(--sc, #9ff5d2); font-weight: 900; }
+.m-offer-school span { color: #b9dacf; }
+.m-offer-school em { flex-basis: 100%; color: #ffe59b; font-style: normal; font-weight: 900; }
+.m-offer-school i { margin-left: auto; color: #ffe59b; font-style: normal; font-weight: 800; }
+.m-skill { position: absolute; right: max(24px, env(safe-area-inset-right)); bottom: calc(max(16px, env(safe-area-inset-bottom)) + 96px); width: 76px; height: 76px; border-radius: 50%; pointer-events: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; color: #06261f; background: linear-gradient(145deg, #b7ffe0, #6ee6b2); border: 2px solid rgba(238, 255, 247, .8); box-shadow: 0 10px 28px rgba(0, 0, 0, .36), 0 0 0 5px rgba(118, 232, 184, .1); z-index: 3; }
+.m-skill b { font-size: 12px; font-weight: 900; line-height: 1.1; }
+.m-skill small { font-size: 9px; font-weight: 800; opacity: .82; }
+.m-skill:not(.ready) { filter: saturate(.35); background: linear-gradient(145deg, #284e49, #173331); color: #c9eee0; border-color: rgba(168, 228, 211, .3); }
+.m-skill.ready { animation: mSkillReady 1.8s ease-in-out infinite; }
+@keyframes mSkillReady { 0%, 100% { box-shadow: 0 10px 28px rgba(0, 0, 0, .36), 0 0 0 5px rgba(118, 232, 184, .1); } 50% { box-shadow: 0 10px 28px rgba(0, 0, 0, .36), 0 0 0 10px rgba(118, 232, 184, .2); } }

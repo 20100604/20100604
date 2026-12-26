@@ -194,6 +194,7 @@
         <div id="m-touch" class="m-touch hidden">
           <div id="m-stick-zone" class="m-stick-zone" aria-label="移动区"></div>
           <div id="m-stick-base" class="m-stick-base"><i id="m-stick-knob"></i></div>
+          <button id="m-skill" class="m-skill hidden" type="button" data-mact="skill" aria-label="专属技能"><b id="m-skill-name">专属技能</b><small id="m-skill-cd">就绪</small></button>
           <button id="m-dash" class="m-dash" type="button" aria-label="灵闪"><span class="m-dash-glyph">闪</span><small id="m-dash-label">灵闪</small><b id="m-dash-cd"></b></button>
         </div>
         <div id="m-banner" class="m-banner"></div>
@@ -212,6 +213,7 @@
         </div>`;
       this.hud = $('m-hud'); this.screen = $('m-screen'); this.modal = $('m-modal'); this.rotate = $('m-rotate');
       this.bossEl = $('m-boss'); this.guardEl = $('m-guard'); this.bannerEl = $('m-banner'); this.touchEl = $('m-touch'); this.toastEl = $('m-toast');
+      this.skillBtn = $('m-skill');
       this.launch = $('m-launch');
     }
 
@@ -570,6 +572,7 @@
       if (act === 'guard') { app.openSetup('home', 'guard'); this.render(); return; }
       if (act === 'back') { app.backFromSetup(); this.render(); return; }
       if (act === 'guide') { this.openGuide(); return; }
+      if (act === 'skill') { if (game.castCharacterSkill()) this.updateHud(game, true); return; }
       if (act === 'fullscreen') { if (this.app.toggleFullscreen) this.app.toggleFullscreen(); setTimeout(() => { if (this.screenType === 'home' || this.screenType === 'paused') this.render(); }, 320); return; }
       if (act === 'immersiveStart') { this.beginImmersive(); return; }
       if (act === 'immersiveSkip') { this.skipLaunchGate(); return; }
@@ -655,7 +658,8 @@
       const diffs = B.DIFFICULTIES.map(d => `<button class="m-pick ${d.id === diff.id ? 'on' : ''}" type="button" data-mact="diff" data-id="${d.id}"><b>${esc(d.name)}</b><small>${esc(d.tag || '')}</small></button>`).join('');
       const maps = guard ? '' : `<section class="m-setup-group"><label>世界</label><div class="m-pick-row">${B.MAP_IDS.map(id => { const b = B.BIOMES[id]; return `<button class="m-pick ${id === app.selectedMap ? 'on' : ''}" type="button" data-mact="map" data-id="${id}"><b>${esc(b.name)}</b><small>${esc((b.subtitle || '').split(' · ')[0])}</small></button>`; }).join('')}</div></section>`;
       const traitText = ch.trait ? `角色特性 · ${ch.trait.name}：${ch.trait.desc}` : '';
-      const hint = (guard ? '守卫整备：进入后先布置防线与防护塔，再迎击敌潮。' : `${ch.style || ''} ${diff.desc || ''}`) + (traitText ? ` ${traitText}` : '');
+      const skillText = ch.skill ? `专属技能 · ${ch.skill.name}（技能钮，${ch.skill.cd} 秒）：${ch.skill.desc}` : '';
+      const hint = (guard ? '守卫整备：进入后先布置防线与防护塔，再迎击敌潮。' : `${ch.style || ''} ${diff.desc || ''}`) + (traitText ? ` ${traitText}` : '') + (skillText ? ` ${skillText}` : '');
       return `<section class="m-page m-setup">
         <header class="m-bar"><button class="m-back" type="button" data-mact="back">‹ 返回</button><div><span class="m-kicker">${guard ? '三垣守卫 · 整备准备' : '准备出发'}</span><b>${guard ? '守卫灵种' : '踏入萤野'}</b></div><span class="m-note">${guard ? (this.orientationPref() === 'portrait' ? '竖屏触控' : '横屏触控') : '20 波 · 最长 90 秒'}</span></header>
         <div class="m-setup-body">
@@ -673,12 +677,16 @@
     offerHtml(o, i) {
       const run = this.game.run, ti = B.TIERS[o.tier] || B.TIERS[0];
       let name, kind, desc, icon, stats, subtitle;
+      let extra = '';
       if (o.kind === 'weapon') {
         const def = B.WEAPON_BY_ID[o.baseId], nums = B.weaponNumbers(def, o.tier);
         name = def.name; kind = `${typeLabel[def.type] || '武器'} · ${ti.name}`; desc = def.desc;
         icon = B.WEAPON_ICONS[o.baseId] || '';
         stats = `<span>DPS <b>${nums.dps}</b></span><span>伤害 <b>${nums.dmg}</b></span><span>间隔 <b>${nums.cd}s</b></span><span>数量 <b>×${nums.count}</b></span>`;
         subtitle = `${def.tag || ''}`;
+        const sd = B.WEAPON_SCHOOLS[def.school], scount = B.weaponSchoolCounts(run.inventory)[def.school] || 0;
+        const copies = (run.weaponCopies && run.weaponCopies[o.baseId]) || 0;
+        extra = `<div class="m-offer-school" style="--sc:${sd.color}"><b>${sd.glyph} ${sd.name} ${scount}/4</b><span>${scount >= 4 ? '4件羁绊已激活' : (scount >= 2 ? '2件已激活' : sd.two)}</span>${o.echo ? '<em>✦ 回响 · 同名同阶可合成</em>' : ''}${copies >= 2 ? `<i>同名专精 ${copies >= 4 ? '★★' : '★'}</i>` : ''}</div>`;
       } else {
         const item = B.ITEM_BY_ID[o.baseId], setDef = B.ITEM_SETS[item.set];
         name = item.name; kind = `奇物 · ${setDef.name} · ${ti.name}`; desc = item.specialShort || item.flavor || '';
@@ -693,7 +701,7 @@
       const lock = o.bought ? '' : `<button class="m-lock ${o.locked ? 'on' : ''}" type="button" data-mact="lock" data-i="${i}">${o.locked ? '已锁' : '锁定'}</button>`;
       return `<article class="m-offer" style="--tier:${ti.color}">
         <div class="m-offer-top"><span class="m-tier">${ti.short} ${ti.name}</span><span>${esc(kind)}</span>${lock}</div>
-        <div class="m-offer-main"><div class="m-offer-art">${icon}</div><div class="m-offer-info"><b class="m-offer-name">${esc(name)}</b><small>${esc(subtitle)}</small><p>${esc(desc)}</p><div class="m-offer-stats">${stats}</div></div></div>
+        <div class="m-offer-main"><div class="m-offer-art">${icon}</div><div class="m-offer-info"><b class="m-offer-name">${esc(name)}</b><small>${esc(subtitle)}</small><p>${esc(desc)}</p>${extra}<div class="m-offer-stats">${stats}</div></div></div>
         <button class="m-btn ${merge ? 'primary' : ''} m-buy" type="button" data-mact="buy" data-i="${i}" ${disabled ? 'disabled' : ''}>${label} <b>✦ ${o.price}</b></button>
       </article>`;
     }
@@ -818,6 +826,17 @@
       $('mh-level').textContent = `Lv.${run.level}`;
       $('mh-xp-fill').style.width = clamp(run.xp / Math.max(1, run.xpNext) * 100, 0, 100).toFixed(1) + '%';
       $('mh-gold').textContent = `✦ ${run.gold}`;
+      if (this.skillBtn && run.character.skill) {
+        const sk = run.character.skill, sccd = Math.max(0, run.activeSkillCd || 0);
+        const slabel = `${sccd > 0 ? sccd.toFixed(1) + 's' : '就绪'}`;
+        this.skillBtn.classList.remove('hidden'); this.skillBtn.classList.toggle('ready', sccd <= 0);
+        if (this._skillSig !== sk.name + '|' + slabel) {
+          this._skillSig = sk.name + '|' + slabel;
+          $('m-skill-name').textContent = sk.name;
+          $('m-skill-cd').textContent = slabel;
+          this.skillBtn.title = `${sk.name}：${sk.desc}`;
+        }
+      }
       const guard = run.mode === 'guard' && run.guard;
       $('mh-crystal').classList.toggle('hidden', !guard);
       if (guard) $('mh-crystal').textContent = `◆ ${run.guard.crystals}`;

@@ -7,7 +7,7 @@ window.BUD = window.BUD || {};
 
   B.TITLE = '芽斗士';
   B.SUBTITLE = '萤野狂潮';
-  B.VERSION = '3.7.0';
+  B.VERSION = '3.8.0';
 
   // 2.4 画质档位：只影响渲染精度、环境粒子与光影层，不影响战斗数值。
   B.GRAPHICS = {
@@ -174,6 +174,27 @@ window.BUD = window.BUD || {};
       trait: { id: 'resin', name: '凝脂', desc: '对处于减速、定身、眩晕或封茧状态的敌人造成的伤害 +15%。' }
     }
   ];
+
+  /* ---------------- v4.5 角色体系：每人 1 被动特性 + 1 主动专属技能（F / 手机技能钮） ---------------- */
+  const CHAR_PASSIVE_EXTRA = {
+    aya: { id: 'sunny', name: '向阳新芽', desc: '生命 ≥70% 时，攻速 +8%、移速 +5%。' },
+    lili: { id: 'ironhide', name: '铁栗壳', desc: '每损失 20% 最大生命，获得 +2 护甲（最多 +6）。' },
+    ying: { id: 'firetail', name: '萤尾', desc: '移速 +6%；闪避触发后 2 秒内攻速 +15%。' },
+    bao: { id: 'sporefeed', name: '孢粉回养', desc: '击杀处于减速/控制状态的敌人，回复 1.5% 最大生命（每秒最多一次）。' },
+    jue: { id: 'thundercharge', name: '蓄雷', desc: '每第 5 次暴击，在目标附近引下一道 50% 攻击的小雷击（1 秒内置冷却）。' }
+  };
+  for (const ch of B.CHARACTERS) if (CHAR_PASSIVE_EXTRA[ch.id] && !ch.trait) ch.trait = CHAR_PASSIVE_EXTRA[ch.id];
+  const CHAR_SKILLS = {
+    aya: { id: 'aya', name: '新芽破晓', cd: 24, color: '#a4f5c8', desc: '回复 15% 最大生命；6 秒内攻速 +25%、移速 +15%。' },
+    lili: { id: 'lili', name: '铁壳壁垒', cd: 24, color: '#ffe0a8', desc: '获得 25% 最大生命的护盾 5 秒；期间减伤 20%，并震退周围敌人。' },
+    ying: { id: 'ying', name: '逐光闪', cd: 16, color: '#9fe8ff', desc: '短暂无敌、刷新灵闪；2.5 秒内移速 +50%、闪避 +35%，并释放 170 范围流萤爆。' },
+    bao: { id: 'bao', name: '孢雾花海', cd: 20, color: '#b9f58b', desc: '释放 200 范围孢雾，立即造成伤害并使敌人减速 3 秒；自己 5 秒内每秒回复 1.5% 最大生命。' },
+    jue: { id: 'jue', name: '九霄引雷', cd: 18, color: '#ffe36b', desc: '向 500 范围内最多 5 个敌人落雷：每道 90% 攻击伤害并眩晕 0.6 秒（首领减半）。' },
+    ouou: { id: 'ouou', name: '莲心庇佑', cd: 22, color: '#b9f6e1', desc: '4 秒内减伤 25%、每秒回复 2% 最大生命；立刻展开莲叶泽并重置其冷却。' },
+    zhusun: { id: 'zhusun', name: '空谷回响', cd: 22, color: '#c8f58a', desc: '召唤 2 株强化竹灵 12 秒（不占普通上限，伤害 +20%），并令所有竹灵立刻齐射。' },
+    songzhen: { id: 'songzhen', name: '琥珀时囚', cd: 18, color: '#ffd07a', desc: '封茧 500 范围内最多 4 个敌人 1.5 秒（首领 0.4 秒），破茧造成 90% 攻击伤害。' }
+  };
+  for (const ch of B.CHARACTERS) if (CHAR_SKILLS[ch.id]) ch.skill = CHAR_SKILLS[ch.id];
 
   /* ---------------- 武器图标 ---------------- */
   const stroke = 'stroke="#061713" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"';
@@ -418,6 +439,40 @@ window.BUD = window.BUD || {};
       sfx: 'bell', rankHint: '音韵爆发'
     }
   ];
+
+  /* ---------------- v4.5 武器流派特质（8 派 × 4 把，按不同基础武器种类计数，2/4 件羁绊） ---------------- */
+  B.WEAPON_SCHOOLS = {
+    blade: { name: '锋刃', glyph: '刃', color: '#ff9db0', two: '暴击率 +5%', four: '暴击命中触发 60% 攻击的刃风（0.8 秒冷却）' },
+    blunt: { name: '重击', glyph: '锤', color: '#b7c9c5', two: '击退距离与眩晕时长 +15%', four: '对受控目标伤害 +15%，强击回盾 2（1 秒冷却）' },
+    rapid: { name: '速射', glyph: '速', color: '#76f1bd', two: '攻击速度 +8%', four: '对同一目标第 6 次命中追加 60% 伤害小弹（同目标 2 秒冷却）' },
+    element: { name: '元素', glyph: '元', color: '#ffe276', two: '对燃烧/减速/眩晕目标伤害 +10%', four: '元素异常伤害 +15%，命中异常目标触发小范围余焰（2 秒冷却）' },
+    trick: { name: '诡兵', glyph: '诡', color: '#8ee8ca', two: '诡兵武器伤害 +10%', four: '命中施加 2 秒破绽，诡兵对其伤害 +12%' },
+    blast: { name: '爆破', glyph: '爆', color: '#ffa65c', two: '爆破武器范围伤害 +10%', four: '爆破命中引发 70 范围余波（2.5 秒冷却）' },
+    control: { name: '控场', glyph: '缚', color: '#93eaff', two: '眩晕时长 +20%', four: '对受控目标伤害 +15%（与凝脂合计最多 +25%）' },
+    spirit: { name: '灵息', glyph: '灵', color: '#b5f3a8', two: '治疗与主动护盾效果 +25%', four: '专属主动技能冷却 -15%' }
+  };
+  const WEAPON_SCHOOL_BY_ID = {
+    thorn_axe: 'blade', thorn_dagger: 'blade', long_spear: 'blade', gale_whip: 'blade',
+    stone_hammer: 'blunt', sling_shot: 'blunt', mirror_shield: 'blunt', star_fern_ballista: 'blunt',
+    star_gun: 'rapid', spore_spray: 'rapid', star_scatter: 'rapid', bamboo_repeater: 'rapid',
+    fire_staff: 'element', thunder_crossbow: 'element', flame_bell: 'element', thunder_staff: 'element',
+    leaf_blade: 'trick', orbit_blades: 'trick', lotus_arc: 'trick', echo_shell: 'trick',
+    seed_bomb: 'blast', spore_mortar: 'blast', amber_hive: 'blast', tumble_seed: 'blast',
+    frost_needle: 'control', snare_seed: 'control', mycelium_mine: 'control', amber_cocoon: 'control',
+    aurora_bow: 'spirit', void_orb: 'spirit', golden_dew: 'spirit', bronze_gong: 'spirit'
+  };
+  B.WEAPONS.forEach(w => { w.school = WEAPON_SCHOOL_BY_ID[w.id] || 'blade'; });
+  B.weaponSchoolCounts = function (inventory) {
+    const seen = new Set(), counts = {};
+    for (const w of (inventory || [])) {
+      if (!w || seen.has(w.id)) continue;
+      seen.add(w.id);
+      const def = B.WEAPON_BY_ID[w.id];
+      if (def && def.school) counts[def.school] = (counts[def.school] || 0) + 1;
+    }
+    return counts;
+  };
+  B.weaponSchoolTier = function (count) { return count >= 4 ? 4 : (count >= 2 ? 2 : 0); };
 
   B.weaponNumbers = function (w, tier) {
     const dm = B.WEAPON_TIER_DMG[tier] || 1;
@@ -727,7 +782,7 @@ window.BUD = window.BUD || {};
     { id: 'survival', name: '生存', stats: ['maxHp', 'armor', 'regen', 'dodge', 'lifesteal', 'speed'] },
     { id: 'utility', name: '功能', stats: ['pickup', 'harvest'] }
   ];
-  // v5 平衡（手机 v3.5.0 / 电脑 v4.3.0-preview1 共用同一组表值）：
+  // v5 平衡（手机 v3.5.0 / 电脑 v4.5.0-preview1 共用同一组表值）：
   // UPGRADE_STAT_BUDGETS 只限制升级卡的累计贡献；UPGRADE_STAT_CAPS 是所有来源加完后的最终面板硬上限。
   B.UPGRADE_STAT_BUDGETS = { damage: 80, attackSpeed: 80, crit: 30, critDmg: 100, armor: 24, dodge: 20, lifesteal: 8, regen: 5, range: 80, harvest: 50, maxHp: 80, speed: 30, pickup: 100 };
   B.UPGRADE_STAT_CAPS = { damage: 150, attackSpeed: 120, crit: 60, critDmg: 200, armor: 40, dodge: 30, lifesteal: 12, regen: 8, range: 120, harvest: 100, maxHp: 260, speed: 45, pickup: 240, luck: 60 };
