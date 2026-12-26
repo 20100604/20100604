@@ -579,8 +579,9 @@
         this.enterGuardPrep(true);
         return;
       }
+      // v4.12：所有升级统一在波末处理；最终波也要先把待选灵光选完再结算。
+      if (run.pendingLevels > 0) { this.openLevelUp(run.wave >= B.TOTAL_WAVES ? 'victory' : 'shop'); return; }
       if (run.wave >= B.TOTAL_WAVES) { this.endRun('victory'); return; }
-      if (run.pendingLevels > 0) { this.openLevelUp('shop'); return; }
       this.enterShop();
     }
 
@@ -1271,9 +1272,7 @@
         run.pendingLevels++;
         run.xpNext = xpForLevel(run.level);
       }
-      if (!silent && run.pendingLevels > 0 && this.state === 'wave') {
-        this.openLevelUp('wave');
-      }
+      // v4.12：战斗中获得等级只累计待选灵光；不再中途弹升级，统一在波末选择。
     }
 
     healPlayer(amount, silent) {
@@ -1285,7 +1284,7 @@
       const got = run.hp - before;
       if (run.mechanics && run.mechanics.overbloom && amount > got) this.addOverbloomShield(amount - got);
       if (!silent && got >= 0.5) {
-        this.addFloatText(run.player.x, run.player.y - 30, `+${Math.round(got)}`, '#9dffb0', 22);
+        this.addFloatText(run.player.x, run.player.y - 30, `+${B.fmtHp(got)}`, '#9dffb0', 22);
       }
       return got;
     }
@@ -1347,7 +1346,7 @@
       B.audio.sfx('merge');
     }
 
-    rollLevelChoices() {
+    rollLevelChoices(isReroll) {
       const run = this.run;
       if (!run) return;
       const totalNext = (run.upgradePicks || 0) + 1;
@@ -1387,7 +1386,7 @@
       if (picks >= 4 && !grades.some(g => g >= 1)) grades[Math.floor(Math.random() * grades.length)] = 1;
       if (picks >= 9 && !grades.some(g => g >= 2)) grades[Math.floor(Math.random() * grades.length)] = 2;
       if (picks >= 13 && (run.upgradePityIV || 0) >= 4 && !grades.some(g => g >= 3)) grades[Math.floor(Math.random() * grades.length)] = 3;
-      if (picks >= 13) {
+      if (picks >= 13 && !isReroll) {
         if (grades.some(g => g >= 3)) run.upgradePityIV = 0;
         else run.upgradePityIV = Math.min(4, (run.upgradePityIV || 0) + 1);
       }
@@ -1405,7 +1404,7 @@
         const after = Math.min(cap, Math.round((cur + applied) * 10) / 10);
         const overflow = Math.max(0, Math.round((rawGain - applied) * 10) / 10);
         const meta = B.STAT_META[u.stat];
-        const fmt = v => `${Math.round(v * 10) / 10}${meta.unit}`;
+        const fmt = v => `${Math.round((u.stat === 'maxHp' ? v / B.HP_UNIT : v) * 10) / 10}${meta.unit}`;
         const cat = B.upgradeCategoryFor(u.stat);
         return {
           id: u.id, name: u.name, glyph: u.glyph, color: u.color, stat: u.stat,
@@ -1423,6 +1422,7 @@
       const run = this.run;
       if (!run) return;
       this.overlayReturn = returnTo || 'wave';
+      run.levelChoiceRerolls = 0;
       this.rollLevelChoices();
       this.levelFlash = 1;
       this.setState('levelup');
@@ -1445,7 +1445,8 @@
       run.pendingLevels = Math.max(0, run.pendingLevels - 1);
       run.levelChoices = [];
       if (run.pendingLevels > 0) {
-        this.rollLevelChoices();
+        run.levelChoiceRerolls = 0;
+        this.rollLevelChoices(false);
         this.emitState();
         B.audio.sfx('levelup');
         return;
@@ -1454,10 +1455,33 @@
         this.enterShop();
       } else if (this.overlayReturn === 'guardprep') {
         this.enterGuardPrep(true);
+      } else if (this.overlayReturn === 'victory') {
+        this.endRun('victory');
       } else {
         this.setState('wave');
       }
       if (this.cb.onHud) this.cb.onHud(this);
+    }
+
+    levelRerollCost(wave, rerolls) {
+      const w = Math.max(1, Math.round(Number(wave) || 1));
+      return 2 + Math.floor(w / 3) + Math.max(0, rerolls || 0) * (1 + Math.floor(w / 6));
+    }
+
+    rerollLevelUp() {
+      const run = this.run;
+      if (!run || this.state !== 'levelup') return false;
+      const cost = this.levelRerollCost(run.wave, run.levelChoiceRerolls || 0);
+      if (run.gold < cost) {
+        if (this.cb.onToast) this.cb.onToast(`灵砂不足，刷新灵光需要 ${cost}。`, 'warn');
+        return false;
+      }
+      run.gold -= cost;
+      run.levelChoiceRerolls = (run.levelChoiceRerolls || 0) + 1;
+      this.rollLevelChoices(true);
+      this.emitState();
+      B.audio.sfx('click');
+      return true;
     }
 
     /* ---------------- 武器与装备 ---------------- */
@@ -1576,7 +1600,7 @@
             const tiers = [...new Set(run.inventory.filter(w => w.id === picked && w.tier < 3).map(w => w.tier))].sort((a, b) => a - b);
             const tier = tiers[randInt(0, tiers.length - 1)];
             exclusions.weaponBases.add(picked);
-            return { uid: this.uid++, kind: 'weapon', baseId: picked, tier, price: B.WEAPON_PRICES[tier], bought: false, locked: false, echo: true, echoChance: chance };
+            return { uid: this.uid++, kind: 'weapon', baseId: picked, tier, price: B.priceAt(B.WEAPON_PRICES[tier], clearedWave + 1), bought: false, locked: false, echo: true, echoChance: chance };
           }
         }
       }
@@ -1624,7 +1648,7 @@
           exclusions.weaponBases.add(baseId);
           return {
             uid: this.uid++, kind: 'weapon', baseId, tier,
-            price: B.WEAPON_PRICES[tier], bought: false, locked: false
+            price: B.priceAt(B.WEAPON_PRICES[tier], clearedWave + 1), bought: false, locked: false
           };
         }
       }
@@ -1638,7 +1662,7 @@
       exclusions.items.add(item.id);
       return {
         uid: this.uid++, kind: 'item', baseId: item.id, tier: item.tier,
-        price: B.ITEM_PRICES[item.tier], bought: false, locked: false
+        price: B.priceAt(B.ITEM_PRICES[item.tier], clearedWave + 1), bought: false, locked: false
       };
     }
 
@@ -1683,7 +1707,7 @@
       const item = tierPool[randInt(0, tierPool.length - 1)];
       offers[slot] = {
         uid: this.uid++, kind: 'item', baseId: item.id, tier: item.tier,
-        price: B.ITEM_PRICES[item.tier], bought: false, locked: false, wish: true
+        price: B.priceAt(B.ITEM_PRICES[item.tier], clearedWave + 1), bought: false, locked: false, wish: true
       };
       return true;
     }
@@ -1720,14 +1744,14 @@
           if (item) {
             offers[slot] = {
               uid: this.uid++, kind: 'item', baseId: item.id, tier: 0,
-              price: B.ITEM_PRICES[0], bought: false, locked: false
+              price: B.priceAt(B.ITEM_PRICES[0], nextWave), bought: false, locked: false
             };
           } else {
             const w = B.WEAPONS.find(wp => !ex2.weaponBases.has(wp.id));
             if (w) {
               offers[slot] = {
                 uid: this.uid++, kind: 'weapon', baseId: w.id, tier: 0,
-                price: B.WEAPON_PRICES[0], bought: false, locked: false
+                price: B.priceAt(B.WEAPON_PRICES[0], nextWave), bought: false, locked: false
               };
             }
           }
@@ -1831,7 +1855,7 @@
       shop.healUsed = true;
       const heal = Math.ceil(run.maxHp * 0.25);
       const got = this.healPlayer(heal, true);
-      if (this.cb.onToast) this.cb.onToast(`药草茶清香四溢，生命 +${Math.round(got)}`, 'heal');
+      if (this.cb.onToast) this.cb.onToast(`药草茶清香四溢，生命 +${B.fmtHp(got)}`, 'heal');
       B.audio.sfx('heal');
       this.emitState();
       return true;
@@ -4692,7 +4716,7 @@
         dmg -= absorbed;
         if (absorbed > 0) {
           this.addFxRing(p.x, p.y, 16, 46, 0.24, '#bff4ff');
-          this.addFloatText(p.x, p.y - 34, `护膜 -${Math.round(absorbed)}`, '#bff4ff', 19);
+          this.addFloatText(p.x, p.y - 34, `护膜 -${B.fmtHp(absorbed)}`, '#bff4ff', 19);
           if (run.shield <= 0) { run.shield = 0; run.shieldTime = 0; }
         }
       }
@@ -4716,7 +4740,7 @@
       }
       this.shake = Math.max(this.shake, 9);
       p.hitFlash = 1;
-      this.addFloatText(p.x + rand(-6, 6), p.y - 34, `-${dmg}`, '#ff90a5', 27);
+      this.addFloatText(p.x + rand(-6, 6), p.y - 34, `-${B.fmtHp(dmg)}`, '#ff90a5', 27);
       this.addBurst(p.x, p.y - 4, 7, '#ff7f98', 150);
       B.audio.sfx('hurt');
       if (run.hp > 0 && run.mechanics && run.mechanics.backlash && (run.mechanicCd ? (run.mechanicCd.backlash || 0) : 0) <= 0) {

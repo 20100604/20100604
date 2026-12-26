@@ -872,6 +872,35 @@
           this.weaponGroup.add(mesh(new THREE.SphereGeometry(0.07, 6, 4), basicMat('#fff1a8', 0.95), 0.01, 0.06, -0.75));
           this.weaponGroup.add(mesh(new THREE.TorusGeometry(0.14, 0.025, 5, 12), lamMat('#c9ff9a'), 0.13, 0.13, -0.18)).rotation.y = 0.6;
         }
+        // v4.12 3D-A：10 类代表武器的第一人称专属剪影（弓/杖/弩/盾/重锤/铜锣等不再同形）。
+        const acMat = lamMat(def.color || '#9cffd4', def.color || '#9cffd4');
+        if (def.id === 'lotus_arc' || def.id === 'aurora_bow') {
+          this.weaponGroup.add(mesh(new THREE.TorusGeometry(0.2, 0.03, 5, 16, Math.PI * 1.25), acMat, 0.01, 0.02, -0.43)).rotation.z = 1.2;
+          this.weaponGroup.add(mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.5, 4), lamMat('#e7ffd5'), 0.06, 0.02, -0.43, 1, 1, 1)).rotation.z = .16;
+        } else if (def.id === 'fire_staff' || def.id === 'thunder_staff') {
+          this.weaponGroup.add(mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.98, 6), lamMat('#a07050'), 0.02, 0.02, -0.22, 1, 1, 1)).rotation.x = Math.PI / 2;
+          this.weaponGroup.add(mesh(new THREE.SphereGeometry(0.12, 8, 6), basicMat(def.id === 'fire_staff' ? '#ffe08a' : '#d5f2ff', .9), 0.02, 0.02, -0.75, 1, 1, 1));
+        } else if (def.id === 'thunder_crossbow' || def.id === 'star_fern_ballista') {
+          this.weaponGroup.add(mesh(new THREE.BoxGeometry(0.12, 0.08, 0.56), lamMat('#8b5b40'), 0.02, 0.02, -0.38, 1, 1, 1));
+          for (const sx of [-1, 1]) this.weaponGroup.add(mesh(new THREE.ConeGeometry(0.045, 0.4, 4), acMat, 0.02 + sx * .14, .03, -.54, 1, 1, 1)).rotation.z = sx * .82;
+        } else if (def.id === 'mirror_shield') {
+          this.weaponGroup.add(mesh(new THREE.CylinderGeometry(.24, .24, .035, 14), lamMat('#91e6e0', '#aeefff'), .02, .01, -.52, 1, 1, 1)).rotation.x = Math.PI / 2;
+          this.weaponGroup.add(mesh(new THREE.TorusGeometry(.24, .025, 5, 16), lamMat('#ffe39a'), .02, .01, -.53, 1, 1, 1));
+        } else if (def.id === 'stone_hammer') {
+          this.weaponGroup.add(mesh(new THREE.CylinderGeometry(.035, .045, .78, 6), lamMat('#9a7450'), .02, .04, -.22, 1, 1, 1)).rotation.x = Math.PI / 2;
+          this.weaponGroup.add(mesh(new THREE.DodecahedronGeometry(.17, 0), lamMat('#aab8b1'), .02, .04, -.7, 1.15, 1.0, .85));
+        } else if (def.id === 'bronze_gong') {
+          this.weaponGroup.add(mesh(new THREE.TorusGeometry(.24, .045, 6, 18), lamMat('#ffd582', '#d69a50'), .01, .1, -.2, 1, 1, 1));
+          this.weaponGroup.add(mesh(new THREE.CylinderGeometry(.2, .2, .045, 14), lamMat('#a66d48'), .01, .1, -.2, 1, 1, 1)).rotation.x = Math.PI / 2;
+        } else if (def.id === 'bamboo_repeater') {
+          for (let i = 0; i < 3; i++) this.weaponGroup.add(mesh(new THREE.CylinderGeometry(.04, .05, .68, 6), lamMat('#86d397', '#aef0a9'), -.05 + i * .055, .07, -.34, 1, 1, 1)).rotation.x = Math.PI / 2;
+        } else if (def.id === 'golden_dew') {
+          this.weaponGroup.add(mesh(new THREE.BoxGeometry(.22, .2, .26), lamMat('#ffd98a', '#b98945'), .01, .05, -.2, 1, 1, 1));
+          this.weaponGroup.add(mesh(new THREE.ConeGeometry(.07, .35, 7), lamMat('#ffefc1', '#ffe4a3'), .15, .07, -.36, 1, 1, 1)).rotation.z = -Math.PI / 2;
+        } else if (def.id === 'amber_cocoon') {
+          this.weaponGroup.add(mesh(new THREE.SphereGeometry(.17, 9, 6), basicMat('#ffd67a', .85), .01, .05, -.38, 1, 1.15, 1.05));
+          this.weaponGroup.add(mesh(new THREE.TorusGeometry(.18, .028, 5, 15), lamMat('#a96d37'), .01, .05, -.38, 1, 1, 1)).rotation.x = Math.PI / 2;
+        }
         // v4.4：同类型武器不再共用同一外形——按武器 id 给每把武器加专属的瞄具 / 刃饰 / 光环纹。
         const sig = [...def.id].reduce((a, c) => a + (c.charCodeAt(0) || 0), 0);
         const accentMat = lamMat(run.character.palette.accent || '#ffd36a', run.character.palette.accent || '#ffd36a');
@@ -895,13 +924,30 @@
         this.weaponGroup.add(mesh(new THREE.SphereGeometry(0.085, 7, 5), handMat, -0.075, -0.08, 0.07, 1.15, 0.85, 1));
         this.weaponGroup.add(mesh(new THREE.SphereGeometry(0.07, 7, 5), handMat, 0.1, -0.09, 0.03, 1.1, 0.8, 1));
         this.weaponGroup.add(mesh(new THREE.SphereGeometry(0.025, 5, 4), basicMat(palette.accent || '#ffd36a', 0.95), -0.2, -0.12, 0.1));
+        this._weaponMuzzle = mesh(new THREE.SphereGeometry(1, 6, 4), basicMat('#fff3b8', .95), 0.01, 0.06, def.type === 'melee' ? -0.83 : -0.9, 1, 1, 1);
+        this._weaponMuzzleBase = def.type === 'melee' ? .065 : .045;
+        this._weaponRigDef = def;
+        this.weaponGroup.add(this._weaponMuzzle);
       }
       this.weaponGroup.visible = this.game.state === 'wave';
-      const bob = Math.sin((this.game.run.player.walkT || 0) * 11) * 0.012;
+      const step = this.game.run.player.walkT || 0;
+      const bob = Math.sin(step * 11) * 0.012;
       const flash = w.flash || 0;
       this.weaponGroup.scale.setScalar(0.62);
-      this.weaponGroup.position.set(0.47 - flash * 0.025, -0.4 + bob - flash * 0.032, -1.08 - flash * 0.045);
-      this.weaponGroup.rotation.z = Math.sin(now * 1.8) * 0.012;
+      const wt = this._weaponRigDef ? this._weaponRigDef.type : 'ranged';
+      const breath = Math.sin(now * 1.8) * .012;
+      const moving = Math.min(1, Math.hypot(this.game.run.player.vx || 0, this.game.run.player.vy || 0) / 260);
+      const sway = Math.sin(step * 5.5) * .013 * moving;
+      let rx = 0, ry = 0, rz = breath, ox = sway, oy = 0, oz = 0;
+      if (wt === 'melee') { rx = -flash * .38; ry = flash * .28; rz += flash * .18; oy += flash * .04; oz -= flash * .05; }
+      else if (wt === 'aura' || wt === 'orbit') { oy += Math.sin(now * 2.4) * .016; rz += Math.sin(now * 1.4) * .025; }
+      else { rx = -flash * .065; oz -= flash * .07; ox -= flash * .012; oy -= flash * .015; }
+      this.weaponGroup.position.set(0.47 - flash * 0.012 + ox, -0.4 + bob - flash * 0.015 + oy, -1.08 + oz);
+      this.weaponGroup.rotation.set(rx, ry, rz);
+      if (this._weaponMuzzle) {
+        this._weaponMuzzle.visible = flash > 0.02;
+        this._weaponMuzzle.scale.setScalar(this._weaponMuzzleBase * (0.45 + flash * 1.9));
+      }
     }
 
     drawOverlay(now) {

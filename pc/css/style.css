@@ -1421,3 +1421,8 @@ kbd {
 .map-options .map-btn-text b { font-size: 15px !important; }
 .map-options .map-btn-text i { font-size: 10px !important; }
 .character-showcase { min-height: 0; }
+
+.levelup-reroll-row { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 8px 0 2px; flex-wrap: wrap; }
+.levelup-reroll-row .btn { height: 42px; min-width: 196px; font-size: 15px; font-weight: 800; color: #ffe2a0; border-color: rgba(255,225,154,.34); background: rgba(255,222,150,.07); }
+.levelup-reroll-row .btn:disabled { opacity: .38; cursor: not-allowed; }
+.levelup-reroll-row span { font-size: 11px; color: #84ad9f; }

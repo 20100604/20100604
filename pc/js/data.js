@@ -7,7 +7,17 @@ window.BUD = window.BUD || {};
 
   B.TITLE = '芽斗士';
   B.SUBTITLE = '萤野狂潮';
-  B.VERSION = '4.11.0-preview1';
+  B.VERSION = '4.12.0-preview1';
+
+  /* ---------------- v4.12 规则口径：生命显示（基础10.0，内部1点=0.1）与动态物价 ---------------- */
+  B.HP_UNIT = 10;
+  B.BASE_HP_DISPLAY = 10;
+  B.fmtHp = function (v) { return (Number(v || 0) / 10).toFixed(1); };
+  B.priceAt = function (base, wave) {
+    const w = Math.max(1, Math.round(Number(wave) || 1));
+    return Math.max(1, Math.round(base * (1 + 0.05 * (w - 1))));
+  };
+  B.shopInflation = function (wave) { return 1 + 0.05 * Math.max(0, (Math.round(Number(wave) || 1)) - 1); };
 
   // 2.4 画质档位：只影响渲染精度、环境粒子与光影层，不影响战斗数值。
   B.GRAPHICS = {
@@ -62,6 +72,8 @@ window.BUD = window.BUD || {};
     const m = B.STAT_META[key];
     if (!m) return '';
     let v = Math.round(value * 10) / 10;
+    if (key === 'maxHp') v = Math.round(v) / B.HP_UNIT;
+    if (key === 'maxHp') v = Math.round(v * 10) / 10;
     const sign = v > 0 ? '+' : '';
     return `${m.name} ${sign}${v}${m.unit}`;
   };
@@ -775,7 +787,7 @@ window.BUD = window.BUD || {};
     { id: 'survival', name: '生存', stats: ['maxHp', 'armor', 'regen', 'dodge', 'lifesteal', 'speed'] },
     { id: 'utility', name: '功能', stats: ['pickup', 'harvest'] }
   ];
-  // v5 平衡（手机 v3.5.0 / 电脑 v4.11.0-preview1 共用同一组表值）：
+  // v5 平衡（手机 v3.5.0 / 电脑 v4.12.0-preview1 共用同一组表值）：
   // UPGRADE_STAT_BUDGETS 只限制升级卡的累计贡献；UPGRADE_STAT_CAPS 是所有来源加完后的最终面板硬上限。
   B.UPGRADE_STAT_BUDGETS = { damage: 80, attackSpeed: 80, crit: 30, critDmg: 100, armor: 24, dodge: 20, lifesteal: 8, regen: 5, range: 80, harvest: 50, maxHp: 80, speed: 30, pickup: 100 };
   B.UPGRADE_STAT_CAPS = { damage: 150, attackSpeed: 120, crit: 60, critDmg: 200, armor: 40, dodge: 30, lifesteal: 12, regen: 8, range: 120, harvest: 100, maxHp: 260, speed: 45, pickup: 240, luck: 60 };

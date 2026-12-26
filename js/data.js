@@ -7,7 +7,17 @@ window.BUD = window.BUD || {};
 
   B.TITLE = '芽斗士';
   B.SUBTITLE = '萤野狂潮';
-  B.VERSION = '3.12.0';
+  B.VERSION = '3.13.0';
+
+  /* ---------------- v4.12 规则口径：生命显示（基础10.0，内部1点=0.1）与动态物价 ---------------- */
+  B.HP_UNIT = 10;
+  B.BASE_HP_DISPLAY = 10;
+  B.fmtHp = function (v) { return (Number(v || 0) / 10).toFixed(1); };
+  B.priceAt = function (base, wave) {
+    const w = Math.max(1, Math.round(Number(wave) || 1));
+    return Math.max(1, Math.round(base * (1 + 0.05 * (w - 1))));
+  };
+  B.shopInflation = function (wave) { return 1 + 0.05 * Math.max(0, (Math.round(Number(wave) || 1)) - 1); };
 
   // 2.4 画质档位：只影响渲染精度、环境粒子与光影层，不影响战斗数值。
   B.GRAPHICS = {
@@ -69,6 +79,8 @@ window.BUD = window.BUD || {};
     const m = B.STAT_META[key];
     if (!m) return '';
     let v = Math.round(value * 10) / 10;
+    if (key === 'maxHp') v = Math.round(v) / B.HP_UNIT;
+    if (key === 'maxHp') v = Math.round(v * 10) / 10;
     const sign = v > 0 ? '+' : '';
     return `${m.name} ${sign}${v}${m.unit}`;
   };

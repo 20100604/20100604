@@ -26,7 +26,8 @@
     return Object.entries(stats || {}).map(([k, v]) => {
       const m = B.STAT_META[k];
       if (!m) return '';
-      return `<span class="${v > 0 ? 'm-pos' : 'm-neg'}">${m.name} ${v > 0 ? '+' : ''}${v}${m.unit}</span>`;
+      const shown = k === 'maxHp' ? (v / B.HP_UNIT).toFixed(1) : v;
+      return `<span class="${v > 0 ? 'm-pos' : 'm-neg'}">${k === 'maxHp' ? '额外生命' : m.name} ${shown > 0 ? '+' : ''}${shown}${m.unit}</span>`;
     }).join('');
   }
 
@@ -590,6 +591,7 @@
       if (act === 'map') { app.selectedMap = d.id; app.syncSelections(); this.render(); return; }
       if (act === 'embark') { app.embark(); this.onState(game.state, game); return; }
       if (act === 'upgrade') { game.chooseUpgrade(Number(d.i)); this.onState(game.state, game); return; }
+      if (act === 'levelupReroll') { if (game.rerollLevelUp()) this.onState(game.state, game); return; }
       if (act === 'buy') { game.buyOffer(Number(d.i)); this.render(); return; }
       if (act === 'lock') { game.toggleLock(Number(d.i)); this.render(); return; }
       if (act === 'reroll') { game.rerollShop(); this.render(); return; }
@@ -660,7 +662,7 @@
       const hint = guard ? '守卫整备：进入后先布置防线与防护塔，再迎击敌潮。' : `${ch.style || ''} ${diff.desc || ''}`;
       const chWeapon = B.WEAPON_BY_ID[ch.weapon], chSchool = chWeapon && B.WEAPON_SCHOOLS[chWeapon.school];
       const chStage = `<div class="m-char-stage" style="--ca:${ch.palette.accent};--cb:${ch.palette.body}">
-        <div class="m-cs-hero"><div class="m-cs-art">${B.avatarSvg(ch)}</div><div><span class="m-kicker">芽斗士档案 · ${esc(ch.title || '')}</span><h3>${esc(ch.name)}</h3><p>${esc(ch.blurb || ch.style || '')}</p><div class="m-cs-stats">${statsHtml(ch.stats)}</div></div></div>
+        <div class="m-cs-hero"><div class="m-cs-art">${B.avatarSvg(ch)}</div><div><span class="m-kicker">芽斗士档案 · ${esc(ch.title || '')}</span><h3>${esc(ch.name)}</h3><p>${esc(ch.blurb || ch.style || '')}</p><div class="m-cs-stats"><span class="m-pos">基础生命 ${B.BASE_HP_DISPLAY}.0</span>${statsHtml(ch.stats)}</div></div></div>
         ${ch.skill ? `<article class="m-cs-skill active"><div class="m-cs-skill-head"><span>${esc(ch.skill.name.slice(0,1))}</span><div><i>专属主动技能 · F / 技能钮</i><b>${esc(ch.skill.name)}</b></div><em>${ch.skill.cd}s 冷却</em></div><p>${esc(ch.skill.desc)}</p></article>` : ''}
         ${ch.trait ? `<article class="m-cs-skill passive"><div class="m-cs-skill-head"><span>${esc(ch.trait.name.slice(0,1))}</span><div><i>固有被动技能 · 不可替换</i><b>${esc(ch.trait.name)}</b></div><em>全程生效</em></div><p>${esc(ch.trait.desc)}</p></article>` : ''}
         <div class="m-cs-weapon"><span>${chWeapon ? B.WEAPON_ICONS[chWeapon.id] || '' : ''}</span><div><i>初始武器</i><b>${esc(chWeapon ? chWeapon.name : '')}</b><small>${esc(chWeapon ? chWeapon.tag : '')}${chSchool ? ' · ' + chSchool.glyph + chSchool.name + '流派' : ''}</small></div></div>
@@ -718,7 +720,7 @@
       const guard = run.mode === 'guard';
       const healLabel = s.healUsed ? '药草茶已饮' : `药草茶 +25% · ✦${s.healPrice}`;
       return `<section class="m-page m-shop">
-        <header class="m-bar"><div><span class="m-kicker">${guard ? '守卫补给站' : '森间补给站'}</span><b>${guard ? `第 ${run.wave} 波整备` : `第 ${s.nextWave || run.wave + 1} 波前`}</b></div><span class="m-note">生命 ${Math.ceil(run.hp)}/${run.maxHp} · 武器 ${run.inventory.length}/6 · 奇物 ${run.items.length}</span><span class="m-gold">✦ ${run.gold}</span></header>
+        <header class="m-bar"><div><span class="m-kicker">${guard ? '守卫补给站' : '森间补给站'}</span><b>${guard ? `第 ${run.wave} 波整备` : `第 ${s.nextWave || run.wave + 1} 波前`}</b></div><span class="m-note">生命 ${B.fmtHp(run.hp)}/${B.fmtHp(run.maxHp)} · 物价 ×${B.shopInflation(s.nextWave || run.wave + 1).toFixed(2)} · 武器 ${run.inventory.length}/6</span><span class="m-gold">✦ ${run.gold}</span></header>
         <div class="m-offer-strip">${s.offers.map((o, i) => this.offerHtml(o, i)).join('')}</div>
         <footer class="m-foot m-shop-foot"><button class="m-pill" type="button" data-mact="reroll">刷新货架 <b>✦${s.rerollCost}</b></button><button class="m-pill" type="button" data-mact="heal" ${s.healUsed || run.hp >= run.maxHp ? 'disabled' : ''}>${healLabel}</button><button class="m-btn primary" type="button" data-mact="next">${guard ? '返回守卫整备' : `前往第 ${s.nextWave || run.wave + 1} 波`} <i>→</i></button></footer>
       </section>`;
@@ -727,6 +729,7 @@
     htmlLevelup() {
       const run = this.game.run;
       if (!run) return '';
+      const rrCost = this.game.levelRerollCost(run.wave, run.levelChoiceRerolls || 0);
       const isMech = run.levelChoices[0] && run.levelChoices[0].kind === 'mechanic';
       const cards = run.levelChoices.map((c, i) => {
         if (c.kind === 'mechanic') return `<button class="m-upcard m-mech-card" type="button" data-mact="upgrade" data-i="${i}" style="--accent:${c.color}">
@@ -735,7 +738,8 @@
           <span class="m-up-badge">${c.gradeLabel} ${esc(c.gradeName)}</span><span class="m-up-seal">${c.glyph}</span><span class="m-up-tag">${esc(c.categoryName)} · 灵光加成</span><strong>${esc(c.name)}</strong><span class="m-up-effect">${esc(c.text)}</span><span class="m-up-formula">${esc(c.formulaText)}</span><span class="m-up-pick">选择这项灵光 <i>→</i></span></button>`;
       }).join('');
       return `<section class="m-page m-level">
-        <header class="m-level-head"><div><span class="m-kicker">等级提升 · Lv.${run.level}</span><h2>${isMech ? '灵光演化' : '灵光乍现'}</h2><p>${isMech ? '选择一项机制赠予你的芽斗士。' : '三选一，轻点卡牌即可选择。'}${run.pendingLevels > 1 ? ` · 还有 ${run.pendingLevels - 1} 次` : ''}</p></div><span class="m-note">点击整张卡牌选择</span></header>
+        <header class="m-level-head"><div><span class="m-kicker">波末灵光 · Lv.${run.level}</span><h2>${isMech ? '灵光演化' : '灵光乍现'}</h2><p>${isMech ? '选择一项机制赠予你的芽斗士。' : '三选一，轻点卡牌即可选择。'} · 波末待选 ×${run.pendingLevels}</p></div><span class="m-note">点击整张卡牌选择</span></header>
+        <div class="m-level-tools"><button class="m-pill m-level-reroll" type="button" data-mact="levelupReroll" ${run.gold < rrCost ? 'disabled' : ''}>↻ 刷新灵光 <b>✦${rrCost}</b></button><span>本波灵砂刷新 · 不消耗选择次数</span></div>
         <div class="m-upcards">${cards}</div>
       </section>`;
     }
@@ -785,7 +789,7 @@
       const confirm = this.confirmAbandon ? `<div class="m-confirm"><p>确定放弃本局并回到营地？</p><button class="m-btn small" type="button" data-mact="cancelAbandon">继续战斗</button><button class="m-btn small danger" type="button" data-mact="abandonYes">确认放弃</button></div>` : '';
       return `<section class="m-page m-pause">
         <div class="m-pause-panel">
-          <div class="m-pause-head"><span class="m-kicker">林间小憩</span><h2>冒险已暂停</h2>${run ? `<p>第 ${run.wave} 波 · ${esc(run.character.name)} · 生命 ${Math.ceil(run.hp)}/${run.maxHp}</p>` : ''}</div>
+          <div class="m-pause-head"><span class="m-kicker">林间小憩</span><h2>冒险已暂停</h2>${run ? `<p>第 ${run.wave} 波 · ${esc(run.character.name)} · 生命 ${B.fmtHp(run.hp)}/${B.fmtHp(run.maxHp)}</p>` : ''}</div>
           <div class="m-pause-actions"><button class="m-btn primary" type="button" data-mact="resume">继续冒险 <i>→</i></button><button class="m-btn" type="button" data-mact="guide">玩法指南</button></div>
           <div class="m-settings">
             <button class="m-pill" type="button" data-mact="pauseSound">声音：${sound}</button><button class="m-pill" type="button" data-mact="quality">画质：${prof}</button><button class="m-pill" type="button" data-mact="fullscreen">${this.isFullscreen() ? '退出全屏' : '全屏模式'}</button><button class="m-pill" type="button" data-mact="orientationToggle">方向：${this.orientationPref() === 'portrait' ? '竖屏' : '横屏'}</button><button class="m-pill" type="button" data-mact="lefty">操作：${lefty}</button><button class="m-pill" type="button" data-mact="stick">摇杆：${stick}</button>${this.forceLandscape ? `<button class="m-pill" type="button" data-mact="flipLandscape">横屏方向：${this.forceDir === 'left' ? '左' : '右'}</button><button class="m-pill" type="button" data-mact="exitForceLandscape">退出强制横屏</button>` : ''}
@@ -828,8 +832,8 @@
       }
       const hpPct = clamp(run.hp / Math.max(1, run.maxHp) * 100, 0, 100);
       $('mh-hp-fill').style.width = hpPct.toFixed(1) + '%';
-      $('mh-hp-text').textContent = `${Math.ceil(run.hp)} / ${run.maxHp}${run.shield > 0.05 ? ` · 护膜 ${Math.ceil(run.shield)}` : ''}`;
-      $('mh-level').textContent = `Lv.${run.level}`;
+      $('mh-hp-text').textContent = `${B.fmtHp(run.hp)} / ${B.fmtHp(run.maxHp)}${run.shield > 0.05 ? ` · 护膜 ${B.fmtHp(run.shield)}` : ''}`;
+      $('mh-level').textContent = `Lv.${run.level}${run.pendingLevels > 0 ? ` · 待选×${run.pendingLevels}` : ''}`;
       $('mh-xp-fill').style.width = clamp(run.xp / Math.max(1, run.xpNext) * 100, 0, 100).toFixed(1) + '%';
       $('mh-gold').textContent = `✦ ${run.gold}`;
       if (this.skillBtn && run.character.skill) {

@@ -186,7 +186,7 @@
   }
   function fmtStatValue(key, v, run) {
     const n = round1(v);
-    if (key === 'maxHp') return `${Math.round(run.maxHp)}`;
+    if (key === 'maxHp') return B.fmtHp(run.maxHp);
     if (key === 'crit' || key === 'critDmg' || key === 'dodge' || key === 'lifesteal') return `${n}%`;
     if (key === 'damage' || key === 'attackSpeed' || key === 'speed' || key === 'range' || key === 'harvest') return `${v > 0 ? '+' : ''}${n}%`;
     if (key === 'regen') return `${v > 0 ? '+' : ''}${n}/秒`;
@@ -238,7 +238,7 @@
 
   function statDeltaHtml(stats) {
     return B.STAT_ORDER.filter(k => stats[k]).map(k => {
-      const m = B.STAT_META[k], v = Math.round(stats[k] * 10) / 10;
+      const m = B.STAT_META[k], v = Math.round((k === 'maxHp' ? stats[k] / B.HP_UNIT : stats[k]) * 10) / 10;
       const cls = v > 0 ? 'val-pos' : 'val-neg';
       return `<span class="${cls}">${m.name} ${v > 0 ? '+' : ''}${v}${m.unit}</span>`;
     }).join(' <em>·</em> ');
@@ -392,7 +392,7 @@
       if (!host) return;
       const ch = B.CHAR_BY_ID[this.selectedChar] || B.CHARACTERS[0];
       const w = B.WEAPON_BY_ID[ch.weapon], sw = B.WEAPON_SCHOOLS[w.school];
-      const chips = Object.entries(ch.stats).map(([k, v]) => { const m = B.STAT_META[k]; return `<span class="hc-stat"><i>${m.name}</i><b>${v > 0 ? '+' : ''}${v}${m.unit}</b></span>`; }).join('');
+      const chips = Object.entries(ch.stats).map(([k, v]) => { const m = B.STAT_META[k]; const shown = k === 'maxHp' ? (v / B.HP_UNIT).toFixed(1) : v; return `<span class="hc-stat"><i>${k === 'maxHp' ? '额外生命' : m.name}</i><b>${Number(shown) > 0 ? '+' : ''}${shown}${m.unit}</b></span>`; }).join('');
       const sk = ch.skill, tr = ch.trait;
       host.style.setProperty('--ha', ch.palette.accent || '#ffe29a');
       host.style.setProperty('--hb', ch.palette.body || '#7ce6a0');
@@ -401,7 +401,7 @@
         <div class="hc-stage">
           <span class="hc-moon"></span><span class="hc-aura"></span>
           <div class="hc-portrait">${avatarSvg(ch)}</div>
-          <div class="hc-identity"><span class="hc-kicker">芽斗士档案 · ${ch.title || ''}</span><h3>${ch.name}</h3><p class="hc-blurb">${ch.blurb || ch.style || ''}</p><div class="hc-stats">${chips}</div></div>
+          <div class="hc-identity"><span class="hc-kicker">芽斗士档案 · ${ch.title || ''}</span><h3>${ch.name}</h3><p class="hc-blurb">${ch.blurb || ch.style || ''}</p><div class="hc-stats"><span class="hc-stat"><i>基础生命</i><b>${B.BASE_HP_DISPLAY}.0</b></span>${chips}</div></div>
           <div class="hc-weapon"><span class="hc-wicon">${iconOfWeapon(w.id)}</span><span><i>初始武器</i><b>${w.name}</b><small>${w.tag || ''}${sw ? ' · ' + sw.glyph + sw.name + '流派' : ''}</small></span></div>
         </div>
         ${sk ? `<article class="hc-skill active" aria-label="专属主动技能"><div class="hc-skill-head"><span class="hc-skill-emblem">${sk.name.slice(0,1)}</span><div><i>专属主动技能</i><h4>${sk.name}</h4></div><kbd>F</kbd><em>${sk.cd} 秒冷却</em></div><p>${sk.desc}</p><footer><span>技能钮 · 每波开场就绪</span><b>点击开始时可释放</b></footer></article>` : ''}
@@ -1065,6 +1065,8 @@
         if (buy && !buy.disabled) { this.game.buyOffer(Number(buy.dataset.buyIndex)); }
       });
       u.btnReroll.addEventListener('click', () => { this.game.rerollShop(); });
+      const levelReroll = document.getElementById('btn-levelup-reroll');
+      if (levelReroll) levelReroll.addEventListener('click', () => { if (this.game.rerollLevelUp()) B.audio.sfx('levelup'); });
       u.btnHeal.addEventListener('click', () => { this.game.buyHeal(); });
       u.btnNextWave.addEventListener('click', () => { B.audio.sfx('click'); this.game.startNextWave(); });
       u.shopResonance.addEventListener('click', (ev) => {
@@ -1237,11 +1239,11 @@
         c.xpPct = xpPct;
         this.ui.hudXpFill.style.width = xpPct.toFixed(1) + '%';
       }
-      const hpText = `${Math.ceil(run.hp)} / ${run.maxHp}`;
+      const hpText = `${B.fmtHp(run.hp)} / ${B.fmtHp(run.maxHp)}`;
       if (c.hpText !== hpText) { c.hpText = hpText; this.ui.hudHpText.textContent = hpText; }
       if (this.ui.hudShield) {
         if (run.shield > 0.05) {
-          const shieldText = `护膜 ${Math.ceil(run.shield)}`;
+          const shieldText = `护膜 ${B.fmtHp(run.shield)}`;
           if (c.shieldText !== shieldText) { c.shieldText = shieldText; this.ui.hudShield.textContent = shieldText; }
           this.ui.hudShield.classList.remove('hidden');
         } else {
@@ -1268,7 +1270,7 @@
         this.ui.hudAvatar.innerHTML = avatarSvg(run.character);
         this.ui.hudName.textContent = run.character.name;
       }
-      const lvl = `Lv.${run.level}`;
+      const lvl = `Lv.${run.level}${run.pendingLevels > 0 ? ` · 待选灵光×${run.pendingLevels}` : ''}`;
       if (c.lvl !== lvl) { c.lvl = lvl; this.ui.hudLevel.textContent = lvl; }
       const kills = `击败 ${run.waveKills}`;
       if (c.kills !== kills) { c.kills = kills; this.ui.hudWaveKills.textContent = kills; }
@@ -1407,9 +1409,9 @@
       u.shopGold.textContent = String(run.gold);
       u.shopLevel.textContent = `${run.character.name} · Lv.${run.level}`;
       const s = run.lastSummary;
-      u.shopSummary.innerHTML = s
+      u.shopSummary.innerHTML = (s
         ? `<span><i>击败</i><b>${s.kills}</b></span><span><i>收集</i><b>${s.gold} 灵砂</b></span><span><i>用时</i><b>${Math.round(s.time)} 秒</b></span>`
-        : '<span><i>准备</i><b>整装待发</b></span>';
+        : '<span><i>准备</i><b>整装待发</b></span>') + `<span><i>本间物价</i><b>×${B.shopInflation(shop.nextWave).toFixed(2)}</b></span>`;
       u.shopCards.innerHTML = shop.offers.map((o, i) => this.offerCardHtml(o, i, run)).join('');
       u.shopInvCount.textContent = `${run.inventory.length} / 6`;
       let slots = '';
@@ -1471,7 +1473,7 @@
         u.healLabel.textContent = '药草茶 · 已饮用';
         u.healPrice.style.display = 'none';
       } else {
-        u.healLabel.textContent = `药草茶 · +${Math.ceil(run.maxHp * 0.25)} 生命`;
+        u.healLabel.textContent = `药草茶 · +${B.fmtHp(run.maxHp * 0.25)} 生命`;
         u.healPrice.style.display = '';
       }
       u.btnHeal.title = shop.healUsed ? '本间补给站已购买过药草茶' : (run.hp >= run.maxHp ? '生命已满' : '回复 25% 最大生命，每间补给站限购一次');
@@ -1573,7 +1575,13 @@
       const game = this.game, run = game.run;
       if (!run) return;
       this.ui.levelupLevel.textContent = String(run.level);
-      this.ui.levelupPending.textContent = run.pendingLevels > 1 ? `还剩 ${run.pendingLevels} 次灵光选择` : '';
+      this.ui.levelupPending.textContent = run.pendingLevels > 0 ? `波末待选 ×${run.pendingLevels}` : '';
+      const rr = document.getElementById('btn-levelup-reroll');
+      if (rr) {
+        const rc = this.game.levelRerollCost(run.wave, run.levelChoiceRerolls || 0);
+        rr.textContent = `↻ 刷新灵光 ✦${rc}`; rr.disabled = run.gold < rc;
+        rr.title = `本波刷新基准 + 本次已刷新 ${run.levelChoiceRerolls || 0} 次；重掷三选一，不消耗选择次数、不推进保底。`;
+      }
       const isMech = run.levelChoices[0] && run.levelChoices[0].kind === 'mechanic';
       this.ui.levelupSubtitle.textContent = isMech
         ? '灵光演化 · 选择一项机制赠予你的芽斗士。'
