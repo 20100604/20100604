@@ -501,7 +501,7 @@
         const ok = this.view3d.activate();
         if (ok) {
           if (st === 'wave') this.view3d.lockPointer();
-          this.showToast('3D 第一人称 · 点击画面锁定鼠标，移动鼠标转头，V 切回 2D；也可用 Q/E 转头。', 'info');
+          this.showToast('3D 第一人称 · 已自动请求鼠标锁定，移动鼠标直接转头；Esc 暂停并释放，V 切回 2D。', 'info');
         }
       }
       this.updateViewUI();
@@ -532,6 +532,8 @@
       $('set-crosshair').value = s.crosshair;
       $('set-crosshair-color').value = s.crosshairColor;
       $('set-invert').checked = !!s.invertY; $('set-bob').checked = !!s.bob;
+      $('set-look-mode').value = s.lookMode || 'pointer';
+      $('set-smoothing').checked = s.smoothing !== false;
     }
 
     applySettingsUI() {
@@ -539,7 +541,8 @@
       this.view3d.setSettings({
         fov: Number($('set-fov').value), sensitivity: Number($('set-sensitivity').value), shake: Number($('set-shake').value),
         quality: $('set-quality').value, crosshair: $('set-crosshair').value, crosshairColor: $('set-crosshair-color').value,
-        invertY: $('set-invert').checked, bob: $('set-bob').checked
+        invertY: $('set-invert').checked, bob: $('set-bob').checked,
+        lookMode: $('set-look-mode').value, smoothing: $('set-smoothing').checked
       });
       this.syncSettingsUI();
     }
@@ -966,7 +969,7 @@
       $('btn-settings-done').addEventListener('click', () => this.closeSettings());
       $('btn-settings-reset').addEventListener('click', () => { if (this.view3d) { this.view3d.resetSettings(); this.syncSettingsUI(); this.showToast('3D 与操控设置已恢复默认。', 'info'); } });
       $('settings-modal').addEventListener('click', ev => { if (ev.target === $('settings-modal')) this.closeSettings(); });
-      for (const id of ['set-fov', 'set-sensitivity', 'set-shake', 'set-quality', 'set-crosshair', 'set-crosshair-color', 'set-invert', 'set-bob']) {
+      for (const id of ['set-fov', 'set-sensitivity', 'set-shake', 'set-quality', 'set-crosshair', 'set-crosshair-color', 'set-invert', 'set-bob', 'set-look-mode', 'set-smoothing']) {
         $(id).addEventListener('input', () => this.applySettingsUI()); $(id).addEventListener('change', () => this.applySettingsUI());
       }
       u.btnCodex.addEventListener('click', () => this.openCodex('weapons'));

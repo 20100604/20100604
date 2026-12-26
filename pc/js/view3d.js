@@ -13,7 +13,7 @@
   const Z3 = y => (y - H / 2) * S;
   const tmpColor = new THREE.Color();
   const VIEW_KEY = 'budbound-pc-view-settings-v1';
-  const VIEW_DEFAULTS = { fov: 78, sensitivity: 1, invertY: false, bob: true, shake: 1, quality: 'high', crosshair: 'ring', crosshairColor: 'mint' };
+  const VIEW_DEFAULTS = { fov: 78, sensitivity: 1, invertY: false, bob: true, shake: 1, quality: 'high', crosshair: 'ring', crosshairColor: 'mint', lookMode: 'pointer', smoothing: true };
 
   function makeGlowTexture() {
     const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -64,6 +64,9 @@
       this.game = game; this.ui = ui;
       this.active = false; this.ready = false; this.failed = false; this.locked = false;
       this.yaw = 0; this.pitch = -0.04; this.keys = { q: false, e: false };
+      this.targetYaw = 0; this.targetPitch = -0.04; this.lookModeActive = 'pointer';
+      this.pointerNX = 0; this.pointerNY = 0; this.rightDown = false;
+      this.fallbackFromPointer = false; this._ignoreUnlock = false; this._modeHintUntil = 0; this._lastRenderAt = 0;
       this.canvas = ui.gameCanvas3d; this.overlay = ui.view3dOverlay;
       this.octx = this.overlay ? this.overlay.getContext('2d') : null;
       this.enemyMap = new Map(); this.propMap = new Map();
@@ -90,6 +93,8 @@
           if (['low', 'medium', 'high'].includes(raw.quality)) s.quality = raw.quality;
           if (['ring', 'dot', 'cross'].includes(raw.crosshair)) s.crosshair = raw.crosshair;
           if (['mint', 'gold', 'cyan', 'white'].includes(raw.crosshairColor)) s.crosshairColor = raw.crosshairColor;
+          if (['pointer', 'free', 'drag'].includes(raw.lookMode)) s.lookMode = raw.lookMode;
+          if (typeof raw.smoothing === 'boolean') s.smoothing = raw.smoothing;
         }
       } catch (err) { /* localStorage 不可用时使用默认值 */ }
       return s;
@@ -106,6 +111,9 @@
       if (['low', 'medium', 'high'].includes(patch.quality)) s.quality = patch.quality;
       if (['ring', 'dot', 'cross'].includes(patch.crosshair)) s.crosshair = patch.crosshair;
       if (['mint', 'gold', 'cyan', 'white'].includes(patch.crosshairColor)) s.crosshairColor = patch.crosshairColor;
+      if (['pointer', 'free', 'drag'].includes(patch.lookMode)) s.lookMode = patch.lookMode;
+      if (typeof patch.smoothing === 'boolean') s.smoothing = patch.smoothing;
+      if ('lookMode' in patch) { this.fallbackFromPointer = false; this.pointerNX = 0; this.pointerNY = 0; if (s.lookMode !== 'pointer') this.releasePointer(); }
       this.saveSettings(); this.applySettings();
     }
     resetSettings() { this.settings = Object.assign({}, VIEW_DEFAULTS); this.saveSettings(); this.applySettings(); }
@@ -119,18 +127,43 @@
       if (this.atmo) this.atmo.visible = s.quality !== 'low';
     }
 
+    effectiveLookMode() { return this.settings.lookMode === 'pointer' && this.fallbackFromPointer ? 'free' : this.settings.lookMode; }
+
     bind() {
       document.addEventListener('pointerlockchange', () => {
+        const was = this.locked;
         this.locked = document.pointerLockElement === this.canvas;
+        if (this.locked) { this._ignoreUnlock = false; this.fallbackFromPointer = false; this.targetYaw = this.yaw; this.targetPitch = this.pitch; return; }
+        if (this._ignoreUnlock) { this._ignoreUnlock = false; return; }
+        if (was && this.active && this.game.state === 'wave' && this.settings.lookMode === 'pointer') {
+          if (this.game.pause) this.game.pause();
+          this.notify('鼠标已解锁 · 已自动暂停；点击「继续冒险」会重新锁定鼠标。');
+        }
+      });
+      document.addEventListener('pointerlockerror', () => {
+        if (!this.active || this.settings.lookMode !== 'pointer') return;
+        this.fallbackFromPointer = true; this._modeHintUntil = performance.now() / 1000 + 6;
+        this.notify('当前浏览器不允许锁定鼠标 · 已切换自由鼠标：把鼠标移向屏幕边缘即可转头。');
       });
       document.addEventListener('mousemove', ev => {
-        if (!this.active || !this.locked) return;
+        if (!this.active) return;
+        const mode = this.effectiveLookMode();
+        if (mode === 'free') {
+          this.pointerNX = (ev.clientX / Math.max(1, innerWidth) - 0.5) * 2;
+          this.pointerNY = (ev.clientY / Math.max(1, innerHeight) - 0.5) * 2;
+          return;
+        }
+        if (mode === 'pointer' && !this.locked) return;
+        if (mode === 'drag' && !this.rightDown) return;
         const sens = 0.0021 * (this.settings.sensitivity || 1);
-        this.yaw += (ev.movementX || 0) * sens;
-        this.pitch = clamp(this.pitch - (ev.movementY || 0) * sens * (this.settings.invertY ? -1 : 1), -1.02, 1.02);
+        this.targetYaw += (ev.movementX || 0) * sens;
+        this.targetPitch = clamp(this.targetPitch - (ev.movementY || 0) * sens * (this.settings.invertY ? -1 : 1), -1.4, 1.4);
       });
+      this.canvas.addEventListener('mousedown', ev => { if (ev.button === 2 && this.active && this.effectiveLookMode() === 'drag') { this.rightDown = true; ev.preventDefault(); } });
+      window.addEventListener('mouseup', ev => { if (ev.button === 2) this.rightDown = false; });
+      this.canvas.addEventListener('contextmenu', ev => { if (this.active && this.effectiveLookMode() === 'drag') ev.preventDefault(); });
       this.canvas.addEventListener('click', () => {
-        if (this.active && this.game.state === 'wave' && !this.locked) this.lockPointer();
+        if (this.active && this.game.state === 'wave' && !this.locked && this.effectiveLookMode() === 'pointer') this.lockPointer();
       });
       window.addEventListener('keydown', ev => {
         if (!this.active) return;
@@ -141,21 +174,37 @@
         if (ev.code === 'KeyQ') this.keys.q = false;
         if (ev.code === 'KeyE') this.keys.e = false;
       });
-      window.addEventListener('blur', () => { this.keys.q = false; this.keys.e = false; this.releasePointer(); });
-      document.addEventListener('visibilitychange', () => { if (document.hidden) { this.keys.q = false; this.keys.e = false; this.releasePointer(); } });
+      window.addEventListener('blur', () => {
+        this.keys.q = false; this.keys.e = false; this.rightDown = false;
+        if (this.active && this.game.state === 'wave') { if (this.game.pause) this.game.pause(); }
+        this.releasePointer();
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          this.keys.q = false; this.keys.e = false; this.rightDown = false;
+          if (this.active && this.game.state === 'wave') { if (this.game.pause) this.game.pause(); }
+          this.releasePointer();
+        }
+      });
       this.canvas.addEventListener('webglcontextlost', ev => {
         ev.preventDefault(); this.failed = true; this._contextLost = true;
       });
     }
 
     lockPointer() {
+      if (this.effectiveLookMode() !== 'pointer') return;
       if (document.pointerLockElement === this.canvas) return;
       try {
         const p = this.canvas.requestPointerLock && this.canvas.requestPointerLock();
         if (p && p.catch) p.catch(() => {});
-      } catch (err) { /* 鼠标锁定需要浏览器允许；Q/E 仍可转头 */ }
+      } catch (err) { /* pointerlockerror 会切到自由鼠标回退 */ }
     }
-    releasePointer() { if (document.pointerLockElement === this.canvas) { try { document.exitPointerLock(); } catch (err) {} } }
+    releasePointer() {
+      if (document.pointerLockElement === this.canvas) {
+        this._ignoreUnlock = true;
+        try { document.exitPointerLock(); } catch (err) { this._ignoreUnlock = false; }
+      }
+    }
 
     activate() {
       if (this.failed) { this.notify('3D 画面当前不可用，请继续使用 2D 俯视。'); return false; }
@@ -164,7 +213,10 @@
       if (!run || run.mode === 'guard') { this.notify('3D 第一人称首期只开放冒险模式，三垣守卫仍使用 2D。'); return false; }
       try { this.ensure(); this.syncWorld(true); } catch (err) { console.warn('[view3d] init failed', err); this.failed = true; this.notify('3D 初始化失败，继续使用 2D 俯视。'); return false; }
       this.active = true;
-      this.yaw = 0; this.pitch = -0.04; this.enterYaw();
+      this.yaw = 0; this.pitch = -0.04; this.targetYaw = 0; this.targetPitch = -0.04;
+      this.fallbackFromPointer = false; this.pointerNX = 0; this.pointerNY = 0; this.rightDown = false; this._lastRenderAt = 0;
+      this.enterYaw(); this.targetYaw = this.yaw; this.targetPitch = this.pitch;
+      this._modeHintUntil = performance.now() / 1000 + 4.5;
       this.canvas.classList.remove('hidden'); this.overlay.classList.remove('hidden');
       if (this.ui.canvas) this.ui.canvas.classList.add('hidden');
       return true;
@@ -174,6 +226,7 @@
       if (this.canvas) this.canvas.classList.add('hidden');
       if (this.overlay) this.overlay.classList.add('hidden');
       if (this.ui.canvas) this.ui.canvas.classList.remove('hidden');
+      this.rightDown = false;
       if (this.octx) this.octx.clearRect(0, 0, W, H);
     }
     enterYaw() {
@@ -696,8 +749,10 @@
         }
         g.globalAlpha = 1;
       }
-      if (this.game.state === 'wave' && !this.locked) {
-        const msg = '点击画面锁定鼠标 · 鼠标转头（Q/E 也可）· V 切回 2D';
+      if (this.game.state === 'wave' && ((!this.locked && this.effectiveLookMode() === 'pointer') || now < this._modeHintUntil)) {
+        const lm = this.effectiveLookMode();
+        const msg = lm === 'pointer' ? '鼠标待锁定 · 点击画面重试（Esc 暂停并释放）· V 切回 2D'
+          : (lm === 'free' ? '自由鼠标 · 光标移向屏幕边缘转头 · Esc 暂停 · V 切回 2D' : '右键按住拖动转头 · 松开停止 · Esc 暂停 · V 切回 2D');
         g.font = '700 21px "Microsoft YaHei", sans-serif'; g.textAlign = 'center';
         const tw = g.measureText(msg).width + 50;
         g.fillStyle = 'rgba(4,20,20,.72)'; g.fillRect(cx - tw / 2, H - 92, tw, 42);
@@ -715,9 +770,20 @@
       if (!run) { this.deactivate(); return; }
       if (this._contextLost) { this.failed = true; this.deactivate(); this.notify('3D 画面已中断，已切回 2D 继续。'); return; }
       const now = performance.now() / 1000;
+      const dt = clamp(now - (this._lastRenderAt || now), 0.001, 0.05); this._lastRenderAt = now;
+      // 自由鼠标回退：光标越靠近屏幕边缘，转角速度越快；中心 12% 死区避免漂移。
+      if (this.effectiveLookMode() === 'free' && this.game.state === 'wave') {
+        const dz = v => Math.sign(v) * Math.max(0, Math.abs(v) - 0.12) / 0.88;
+        this.targetYaw += dz(this.pointerNX) * 2.6 * dt;
+        this.targetPitch = clamp(this.targetPitch - dz(this.pointerNY) * 1.8 * dt * (this.settings.invertY ? -1 : 1), -1.4, 1.4);
+      }
       // Q / E 作为无鼠标锁定时的替代转头
-      if (this.keys.q) this.yaw -= 1.7 * (1 / 60);
-      if (this.keys.e) this.yaw += 1.7 * (1 / 60);
+      if (this.keys.q) this.targetYaw -= 1.7 * dt;
+      if (this.keys.e) this.targetYaw += 1.7 * dt;
+      const smoothK = this.settings.smoothing ? (1 - Math.exp(-dt * 22)) : 1;
+      const dyaw = Math.atan2(Math.sin(this.targetYaw - this.yaw), Math.cos(this.targetYaw - this.yaw));
+      this.yaw += dyaw * smoothK;
+      this.pitch += (this.targetPitch - this.pitch) * smoothK;
       this.syncWorld(false);
       this.syncEnemies(now, run);
       this.syncGroundEffects(now);
