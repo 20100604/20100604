@@ -2254,7 +2254,7 @@
       for (const ev of run.eliteSchedule) {
         if (!ev.done && run.waveTime >= ev.t) {
           ev.done = true;
-          const pool = B.getSpawnPool(wave);
+          const pool = B.getSpawnPool(wave, run.mapId);
           const kind = weightedPick(pool.filter(p => p[0] !== 'spitter' && p[0] !== 'bomber')) || pool[0][0];
           const pos = this.randomEdgePoint(52, 260);
           const e = this.spawnEnemy(kind, pos.x, pos.y, { elite: true, spawnT: 0.95 });
@@ -2280,7 +2280,7 @@
       const space = cap - this.enemies.length;
       if (space <= 0) return;
       const n = Math.min(space, 1 + Math.floor((wave - 1) / 3) + (Math.random() < 0.45 ? 1 : 0));
-      const pool = B.getSpawnPool(wave);
+      const pool = B.getSpawnPool(wave, run.mapId);
       // 在主角周围一圈稍远的位置撕开裂隙，让第一波很快就有事可做。
       // 如果主角贴着墙角，则退回边缘生成，避免把怪物直接刷在脸上。
       const pp = run.player;
@@ -2324,6 +2324,12 @@
       let speed = def.speed * (1 + Math.min(0.08, 0.004 * (wave - 1)));
       let xp = def.xp, gold = def.gold;
       if (opts.elite) { hp *= 4.8; dmg *= 1.35; r *= 1.3; speed *= 1.04; xp *= 3; gold *= 3; }
+      let affixId = null;
+      if (opts.elite && !opts.bossSpecial) {
+        if (!run.eliteSpawned) run.eliteSpawned = 0;
+        affixId = opts.affix || B.ELITE_AFFIX_ORDER[run.eliteSpawned % B.ELITE_AFFIX_ORDER.length];
+        run.eliteSpawned++;
+      }
       if (opts.hpScale) hp *= opts.hpScale;
       const spawnT = opts.spawnT == null ? 0.6 : opts.spawnT;
       const e = {
@@ -2341,6 +2347,13 @@
       if (run.mode === 'guard') {
         e.guardRole = def.guardRole || null;
         e.guardCarry = 0; e.guardAggro = false; e.guardAtWall = false; e.guardGemTarget = null;
+      }
+      if (affixId && B.ELITE_AFFIXES[affixId]) {
+        const af = B.ELITE_AFFIXES[affixId];
+        e.affix = affixId; e.affixName = af.name; e.affixCd = affixId === 'caller' ? 4 : (affixId === 'storm' ? rand(2.6, 4.2) : rand(2, 4));
+        e.name = `精英·${def.name}·${af.name}`;
+        if (affixId === 'gale') e.speed *= 1.35;
+        if (affixId === 'armored') e.dmgReduction = Math.min(0.85, (e.dmgReduction || 0) + 0.30);
       }
       if (e.boss && run.mode === 'guard') {
         e.guardBossSpecial = opts.bossSpecial || 'ram';
@@ -3904,6 +3917,13 @@
       const actual = Math.max(1, Math.round(dmg));
       e.hp -= actual;
       e.hitFlash = 0.13;
+      if (run && e.elite && e.affix === 'armored' && !e.affixBroken && e.hp > 0 && e.hp <= e.maxHp * 0.35) {
+        e.affixBroken = true; e.dmgReduction = Math.max(0, (e.dmgReduction || 0) - 0.30);
+        e.stun = Math.max(e.stun || 0, 1.2);
+        this.addFxRing(e.x, e.y, e.r + 5, e.r + 62, 0.45, '#e6f6ff');
+        this.addFloatText(e.x, e.y - e.r - 24, '甲壳碎裂 · 破甲硬直', '#e6f6ff', 17);
+        B.audio.sfx('hammer');
+      }
       // 莲丝传导：只有直接武器伤害会传导，且被传导的二次伤害标记为 mechanicDerived，不会再次传导或触发机制。
       if (run && this.tethers && this.tethers.length && !opts.mechanicDerived && opts.weaponId) {
         for (const t of this.tethers.slice()) {
@@ -4008,6 +4028,9 @@
         }
         run.waveKills++;
         run.totalKills++;
+        if (e.elite && e.affix === 'blight' && run.mode !== 'guard') {
+          this.hazards.push({ kind: 'meteor', x: e.x, y: e.y, r: 90, t: 0, warn: 0.7, dur: 0.05, tick: 0, tickEvery: 1, playerDmg: e.dmg * 0.9, enemyDmg: 0, color: '#b9f58b' });
+        }
         if (run.inventory && run.inventory.some(w => w.id === 'bronze_gong')) {
           run.resonance = (run.resonance || 0) + 1;
         }
@@ -4226,8 +4249,33 @@
       }
     }
 
+    updateEliteAffix(e, dt) {
+      if (!e.elite || !e.affix || e.affix === 'armored' || e.affix === 'gale') return;
+      const run = this.run, p = run.player;
+      e.affixCd = (e.affixCd == null ? 3 : e.affixCd) - dt;
+      if (e.affix === 'blight' && e.affixCd <= 0) {
+        e.affixCd = 4;
+        this.hazards.push({ kind: 'spore', x: e.x, y: e.y, r: 68, t: 0, warn: 0.55, dur: 2.5, tick: 0, tickEvery: 0.6, playerDmg: e.dmg * 0.35, color: '#b9f58b' });
+      } else if (e.affix === 'caller' && e.affixCd <= 0) {
+        e.affixCd = 6;
+        let owned = 0;
+        for (const o of this.enemies) if (o.spawnedBy === e.uid && !o.dead) owned++;
+        for (let i = 0; i < 2 && owned < 4; i++) {
+          const kid = this.spawnEnemy(Math.random() < 0.5 ? 'crawler' : 'hopper', e.x + rand(-22, 22), e.y + rand(-22, 22), { spawnT: 0.5 });
+          if (kid) { kid.spawnedBy = e.uid; kid.xpValue = Math.max(1, Math.round(kid.xpValue * 0.35)); kid.goldValue = 0; owned++; }
+        }
+        this.addFxRing(e.x, e.y, e.r + 4, e.r + 48, 0.36, '#ffc77f');
+      } else if (e.affix === 'storm' && e.affixCd <= 0) {
+        if (Math.hypot(p.x - e.x, p.y - e.y) > 640) return;
+        e.affixCd = 5;
+        this.hazards.push({ kind: 'meteor', x: p.x, y: p.y, r: 78, t: 0, warn: 0.95, dur: 0.05, tick: 0, tickEvery: 1, playerDmg: e.dmg * 0.9, enemyDmg: 0, color: '#ffe36b' });
+        this.addFxRing(e.x, e.y, e.r + 4, e.r + 28, 0.25, '#ffe36b');
+      }
+    }
+
     updateEnemyAbilities(e, dt) {
       const run = this.run, p = run.player;
+      this.updateEliteAffix(e, dt);
       if (e.ability === 'roller') {
         if (e.chargeState === 1) {
           e.chargeTimer -= dt;
@@ -4312,7 +4360,7 @@
       const slow = e.slowTime > 0 ? e.slowFactor : 1;
       let sp = e.speed * slow;
       let vx = 0, vy = 0;
-      if (e.kind === 'spitter' || e.kind === 'drift') {
+      if (e.kind === 'spitter' || e.kind === 'drift' || e.kind === 'briar_binder') {
         if (dist > 330) { vx = dx / dist; vy = dy / dist; }
         else if (dist < 235) { vx = -dx / dist; vy = -dy / dist; }
         else { vx = -dy / dist * 0.5; vy = dx / dist * 0.5; }
@@ -4328,7 +4376,7 @@
         }
       } else {
         vx = dx / dist; vy = dy / dist;
-        if (e.kind === 'hopper') {
+        if (e.kind === 'hopper' || e.kind === 'moth_dancer' || e.kind === 'tide_skater') {
           const wob = Math.sin(this.worldTime * 7.5 + e.seed) * 0.42;
           vx += -dy / dist * wob; vy += dx / dist * wob;
         } else if (e.kind === 'bomber') {

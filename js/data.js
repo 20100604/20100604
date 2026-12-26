@@ -7,7 +7,7 @@ window.BUD = window.BUD || {};
 
   B.TITLE = '芽斗士';
   B.SUBTITLE = '萤野狂潮';
-  B.VERSION = '3.8.0';
+  B.VERSION = '3.9.0';
 
   // 2.4 画质档位：只影响渲染精度、环境粒子与光影层，不影响战斗数值。
   B.GRAPHICS = {
@@ -782,7 +782,7 @@ window.BUD = window.BUD || {};
     { id: 'survival', name: '生存', stats: ['maxHp', 'armor', 'regen', 'dodge', 'lifesteal', 'speed'] },
     { id: 'utility', name: '功能', stats: ['pickup', 'harvest'] }
   ];
-  // v5 平衡（手机 v3.5.0 / 电脑 v4.5.0-preview1 共用同一组表值）：
+  // v5 平衡（手机 v3.5.0 / 电脑 v4.6.0-preview1 共用同一组表值）：
   // UPGRADE_STAT_BUDGETS 只限制升级卡的累计贡献；UPGRADE_STAT_CAPS 是所有来源加完后的最终面板硬上限。
   B.UPGRADE_STAT_BUDGETS = { damage: 80, attackSpeed: 80, crit: 30, critDmg: 100, armor: 24, dodge: 20, lifesteal: 8, regen: 5, range: 80, harvest: 50, maxHp: 80, speed: 30, pickup: 100 };
   B.UPGRADE_STAT_CAPS = { damage: 150, attackSpeed: 120, crit: 60, critDmg: 200, armor: 40, dodge: 30, lifesteal: 12, regen: 8, range: 120, harvest: 100, maxHp: 260, speed: 45, pickup: 240, luck: 60 };
@@ -888,7 +888,13 @@ window.BUD = window.BUD || {};
     splitlet: { name: '小裂芽', hp: 18, dmg: 5, speed: 125, radius: 10, xp: 1, gold: 0, xpOrbs: 1, color: '#e28be0' },
     shieldbug: { name: '盾背螳螂', hp: 85, dmg: 14, speed: 64, radius: 26, xp: 10, gold: 2, xpOrbs: 2, color: '#7ad9b3', dmgReduction: 0.08, ability: 'shield' },
     shaman: { name: '孢菌巫医', hp: 60, dmg: 8, speed: 72, radius: 22, xp: 10, gold: 2, xpOrbs: 2, color: '#9ed78c', ability: 'shaman' },
-    drift: { name: '雾伞灵', hp: 55, dmg: 8, speed: 46, radius: 22, xp: 8, gold: 2, xpOrbs: 2, color: '#b79cff', ranged: true, ability: 'drift' }
+    drift: { name: '雾伞灵', hp: 55, dmg: 8, speed: 46, radius: 22, xp: 8, gold: 2, xpOrbs: 2, color: '#b79cff', ranged: true, ability: 'drift' },
+    moth_dancer: { name: '铃翅舞蛾', hp: 15, dmg: 7, speed: 152, radius: 12, xp: 3, gold: 1, xpOrbs: 1, color: '#ff9be6' },
+    tide_skater: { name: '踏涟水黾', hp: 24, dmg: 8, speed: 138, radius: 15, xp: 4, gold: 1, xpOrbs: 1, color: '#7fe9ff' },
+    briar_binder: { name: '根须缚者', hp: 42, dmg: 10, speed: 54, radius: 19, xp: 7, gold: 2, xpOrbs: 2, color: '#8de4a3', ranged: true },
+    spore_abbess: { name: '孢伞巫后', hp: 60, dmg: 9, speed: 50, radius: 22, xp: 9, gold: 2, xpOrbs: 2, color: '#d3a0e8', ability: 'shaman' },
+    cinder_ram: { name: '烬壳冲角', hp: 62, dmg: 15, speed: 80, radius: 24, xp: 8, gold: 2, xpOrbs: 2, dmgReduction: 0.08, color: '#ff9a64', ability: 'roller' },
+    prism_lizard: { name: '棱镜蜥', hp: 55, dmg: 11, speed: 64, radius: 23, xp: 8, gold: 2, xpOrbs: 2, dmgReduction: 0.08, color: '#8ce5cf', ability: 'shield' }
   };
 
   B.ENEMY_COLORS = {
@@ -907,17 +913,41 @@ window.BUD = window.BUD || {};
     splitlet: ['#f0b6f3', '#9d4bb2', '#fff0ff', '#ffe27e'],
     shieldbug: ['#a4efc9', '#377e67', '#e1ffdd', '#ffe27e'],
     shaman: ['#c7e6a0', '#5d864d', '#f0ffd0', '#ffd77a'],
-    drift: ['#d5bdff', '#69519c', '#f1e5ff', '#ffe8a3']
+    drift: ['#d5bdff', '#69519c', '#f1e5ff', '#ffe8a3'],
+    moth_dancer: ['#ffb0ec', '#a457b5', '#ffe6fb', '#ffe27e'],
+    tide_skater: ['#9fefff', '#3b8ba4', '#e6fbff', '#ffe27e'],
+    briar_binder: ['#a4eab3', '#3d8063', '#eedfc0', '#ffcf72'],
+    spore_abbess: ['#d9b0ef', '#7b4a98', '#f6e5ff', '#d8ff92'],
+    cinder_ram: ['#ffae75', '#a74f3c', '#fff0c9', '#ffe54f'],
+    prism_lizard: ['#9aeeda', '#3f8d80', '#e7fff6', '#9edbff']
   };
 
-  B.getSpawnPool = function (wave) {
-    if (wave <= 1) return [['crawler', 1]];
-    if (wave === 2) return [['crawler', 0.68], ['hopper', 0.32]];
-    if (wave === 3) return [['crawler', 0.5], ['hopper', 0.27], ['shell', 0.13], ['roller', 0.1]];
-    if (wave === 4) return [['crawler', 0.35], ['hopper', 0.22], ['shell', 0.13], ['spitter', 0.12], ['roller', 0.1], ['splitter', 0.08]];
-    if (wave <= 7) return [['crawler', 0.28], ['hopper', 0.2], ['shell', 0.15], ['spitter', 0.11], ['bomber', 0.08], ['roller', 0.09], ['splitter', 0.06], ['shieldbug', 0.03]];
-    if (wave <= 12) return [['crawler', 0.23], ['hopper', 0.17], ['shell', 0.17], ['spitter', 0.11], ['bomber', 0.1], ['roller', 0.08], ['splitter', 0.05], ['shieldbug', 0.05], ['shaman', 0.04]];
-    return [['crawler', 0.2], ['hopper', 0.14], ['shell', 0.17], ['spitter', 0.12], ['bomber', 0.1], ['roller', 0.09], ['splitter', 0.05], ['shieldbug', 0.06], ['shaman', 0.05], ['drift', 0.02]];
+  B.ELITE_AFFIXES = {
+    armored: { name: '甲化', color: '#c3d7d3', glyph: '甲', desc: '减伤 30%；首次降至 35% 生命时甲壳碎裂并硬直 1.2 秒。' },
+    gale: { name: '疾风', color: '#ffe39a', glyph: '风', desc: '移动速度 +35%，高速冲散阵型。' },
+    blight: { name: '腐孢', color: '#b9f58b', glyph: '孢', desc: '每 4 秒留下 2.5 秒毒雾；死亡时爆出孢子圈。' },
+    caller: { name: '唤群', color: '#ffc77f', glyph: '召', desc: '每 6 秒召唤 2 只当波基础小怪，最多额外 4 只。' },
+    storm: { name: '雷引', color: '#ffe36b', glyph: '雷', desc: '每 5 秒在玩家位置标出雷圈，0.95 秒后落雷。' }
+  };
+  B.ELITE_AFFIX_ORDER = ['armored', 'gale', 'blight', 'caller', 'storm'];
+  B.getSpawnPool = function (wave, biome) {
+    let pool;
+    if (wave <= 1) pool = [['crawler', 1]];
+    else if (wave === 2) pool = [['crawler', 0.68], ['hopper', 0.32]];
+    else if (wave === 3) pool = [['crawler', 0.44], ['hopper', 0.23], ['shell', 0.12], ['roller', 0.1], ['moth_dancer', 0.06], ['tide_skater', 0.05]];
+    else if (wave === 4) pool = [['crawler', 0.3], ['hopper', 0.19], ['shell', 0.11], ['spitter', 0.1], ['roller', 0.08], ['splitter', 0.07], ['moth_dancer', 0.05], ['tide_skater', 0.04], ['briar_binder', 0.06]];
+    else if (wave <= 7) pool = [['crawler', 0.23], ['hopper', 0.16], ['shell', 0.12], ['spitter', 0.09], ['bomber', 0.07], ['roller', 0.07], ['splitter', 0.05], ['shieldbug', 0.03], ['moth_dancer', 0.04], ['tide_skater', 0.035], ['briar_binder', 0.05], ['spore_abbess', 0.025], ['prism_lizard', 0.03]];
+    else if (wave <= 12) pool = [['crawler', 0.19], ['hopper', 0.13], ['shell', 0.13], ['spitter', 0.09], ['bomber', 0.08], ['roller', 0.06], ['splitter', 0.04], ['shieldbug', 0.04], ['shaman', 0.03], ['moth_dancer', 0.035], ['tide_skater', 0.035], ['briar_binder', 0.05], ['spore_abbess', 0.04], ['cinder_ram', 0.035], ['prism_lizard', 0.04]];
+    else pool = [['crawler', 0.16], ['hopper', 0.11], ['shell', 0.12], ['spitter', 0.09], ['bomber', 0.08], ['roller', 0.07], ['splitter', 0.04], ['shieldbug', 0.045], ['shaman', 0.035], ['drift', 0.015], ['moth_dancer', 0.035], ['tide_skater', 0.03], ['briar_binder', 0.04], ['spore_abbess', 0.04], ['cinder_ram', 0.04], ['prism_lizard', 0.035]];
+    // 按世界给招牌新怪小幅加权（不改变守卫刷怪池，守卫不调用此函数）。
+    if (biome) {
+      const favorite = { meadow: ['briar_binder', 'moth_dancer'], grove: ['spore_abbess', 'briar_binder'], ember: ['cinder_ram', 'prism_lizard'], lake: ['tide_skater', 'prism_lizard'], sky: ['moth_dancer', 'tide_skater'] }[biome];
+      if (favorite) {
+        const add = pool.filter(([id]) => favorite.includes(id));
+        for (const p of add) pool.push([p[0], p[1] * 0.5]);
+      }
+    }
+    return pool;
   };
 
   /* ---------------- 五幅世界 / 生态区与波次 ---------------- */

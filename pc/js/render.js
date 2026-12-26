@@ -2224,7 +2224,21 @@
         case 'shieldbug': this.drawShell(g, e, pal, t); break;
         case 'shaman': this.drawSpitter(g, e, pal, t); break;
         case 'drift': this.drawSpitter(g, e, pal, t); break;
+        case 'moth_dancer': this.drawHopper(g, e, pal, t); break;
+        case 'tide_skater': this.drawHopper(g, e, pal, t); break;
+        case 'briar_binder': this.drawSpitter(g, e, pal, t); break;
+        case 'spore_abbess': this.drawSpitter(g, e, pal, t); break;
+        case 'cinder_ram': this.drawShell(g, e, pal, t); break;
+        case 'prism_lizard': this.drawShell(g, e, pal, t); break;
         default: this.drawCrawler(g, e, pal, t);
+      }
+      if (e.affix && B.ELITE_AFFIXES && B.ELITE_AFFIXES[e.affix]) {
+        const af = B.ELITE_AFFIXES[e.affix];
+        g.save();
+        g.font = '900 12px "Microsoft YaHei", "PingFang SC", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.lineJoin = 'round'; g.lineWidth = 3.4; g.strokeStyle = 'rgba(4,18,18,.9)';
+        g.strokeText(af.name, 0, -r - 20); g.fillStyle = af.color; g.fillText(af.name, 0, -r - 20);
+        g.restore();
       }
       if (e.guardRole) {
         const glyph = { ram: '凿', leaper: '越', thief: '晶' }[e.guardRole] || '卫';
