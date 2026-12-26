@@ -7,7 +7,7 @@ window.BUD = window.BUD || {};
 
   B.TITLE = '芽斗士';
   B.SUBTITLE = '萤野狂潮';
-  B.VERSION = '3.13.0';
+  B.VERSION = '3.14.0';
 
   /* ---------------- v4.12 规则口径：生命显示（基础10.0，内部1点=0.1）与动态物价 ---------------- */
   B.HP_UNIT = 10;
@@ -516,7 +516,7 @@ window.BUD = window.BUD || {};
 
   /* ---------------- 物品 ---------------- */
   B.ITEMS = [
-    {"id":"leaf_charm","name":"嫩叶护符","tier":0,"glyph":"叶","color":"#60d99a","stats":{"maxHp":9,"regen":1.5},"flavor":"叶脉里还藏着晨露的凉意。","set":"growth","art":"leafCharm","contract":false},
+    {"id":"leaf_charm","name":"嫩叶护符","tier":0,"glyph":"叶","color":"#60d99a","stats":{"maxHp":8,"regen":1.5},"flavor":"叶脉里还藏着晨露的凉意。","set":"growth","art":"leafCharm","contract":false},
     {"id":"pebble","name":"圆润小石","tier":0,"glyph":"石","color":"#a4b4b1","stats":{"damage":4},"flavor":"被溪水打磨了一百年的小石头。","set":"hunt","art":"pebble","contract":false},
     {"id":"feather","name":"蜂鸟绒羽","tier":0,"glyph":"羽","color":"#6ee6d1","stats":{"attackSpeed":4},"flavor":"轻得几乎没有重量。","set":"hunt","art":"feather","contract":false},
     {"id":"straw_boots","name":"草编小靴","tier":0,"glyph":"靴","color":"#e5c268","stats":{"speed":6},"flavor":"踩在苔藓上几乎没有声音。","set":"hunt","art":"boot","contract":false},
@@ -525,56 +525,56 @@ window.BUD = window.BUD || {};
     {"id":"nut_shell","name":"果壳圆盾","tier":0,"glyph":"盾","color":"#bd8b63","stats":{"armor":4},"flavor":"虽然不大，但挡下一颗松果绰绰有余。","set":"guard","art":"acornShield","contract":false},
     {"id":"fox_tooth","name":"狐牙挂坠","tier":0,"glyph":"牙","color":"#ffb568","stats":{"crit":3},"flavor":"锋利的尖端总是指向敌人的破绽。","set":"hunt","art":"fang","contract":false},
     {"id":"guide_firefly","name":"引路流萤","tier":0,"glyph":"萤","color":"#ffe084","stats":{"pickup":25},"flavor":"它总能把散落的灵砂带回你身边。","set":"fortune","art":"lantern","contract":false},
-    {"id":"sweet_berry","name":"蜜露浆果","tier":0,"glyph":"莓","color":"#ff83a7","stats":{"maxHp":16,"regen":1},"flavor":"甜得让伤口都忘记了疼。","set":"growth","art":"berries","contract":false},
+    {"id":"sweet_berry","name":"蜜露浆果","tier":0,"glyph":"莓","color":"#ff83a7","stats":{"maxHp":15,"regen":1},"flavor":"甜得让伤口都忘记了疼。","set":"growth","art":"berries","contract":false},
     {"id":"pine_resin","name":"松脂护手","tier":0,"glyph":"脂","color":"#d69a57","stats":{"damage":2,"attackSpeed":2},"flavor":"握柄更稳了，出手也更快了。","set":"hunt","art":"glove","contract":false},
     {"id":"dew_leaf","name":"晨露嫩叶","tier":0,"glyph":"露","color":"#8cebdf","stats":{"regen":2,"maxHp":7},"flavor":"清清凉凉，神清气爽。","set":"growth","art":"dewLeaf","contract":false},
     {"id":"ember_shard","name":"淬火星屑","tier":1,"glyph":"烬","color":"#ff925b","stats":{"damage":7,"crit":2},"flavor":"余温尚存的星屑，握久了会微微发烫。","set":"arcane","art":"shard","contract":false},
     {"id":"light_mantle","name":"轻羽披肩","tier":1,"glyph":"羽","color":"#68ead5","stats":{"attackSpeed":7,"speed":3},"flavor":"风会记得每一个披着它奔跑的人。","set":"hunt","art":"cape","contract":false},
     {"id":"thorn_heart","name":"荆棘之心","tier":1,"glyph":"棘","color":"#ff8b9a","stats":{"armor":3,"damage":6},"flavor":"越疼，越要挺直了腰生长。","set":"guard","art":"thornHeart","contract":false},
-    {"id":"dew_vine","name":"汲露藤","tier":1,"glyph":"藤","color":"#74df98","stats":{"lifesteal":6,"maxHp":28},"flavor":"细细的藤蔓会悄悄接住洒落的生命。","set":"growth","art":"vine","contract":false},
+    {"id":"dew_vine","name":"汲露藤","tier":1,"glyph":"藤","color":"#74df98","stats":{"lifesteal":6,"maxHp":22},"flavor":"细细的藤蔓会悄悄接住洒落的生命。","set":"growth","art":"vine","contract":false},
     {"id":"moon_watch","name":"月银怀表","tier":1,"glyph":"钟","color":"#b9d8e8","stats":{"attackSpeed":9},"flavor":"指针逆着走时，你的动作却快了一拍。","set":"arcane","art":"pocketWatch","contract":false},
     {"id":"hunter_badge","name":"猎手徽记","tier":1,"glyph":"猎","color":"#ffd36a","stats":{"crit":4,"critDmg":14},"flavor":"只有正中靶心的人才能得到它。","set":"hunt","art":"medal","contract":false},
-    {"id":"honey_flask","name":"蜜露瓶","tier":1,"glyph":"蜜","color":"#ffd267","stats":{"regen":4.5,"maxHp":21},"flavor":"每一口都像在暖洋洋的午后打了个盹。","set":"growth","art":"flask","contract":false},
+    {"id":"honey_flask","name":"蜜露瓶","tier":1,"glyph":"蜜","color":"#ffd267","stats":{"regen":4.5,"maxHp":18},"flavor":"每一口都像在暖洋洋的午后打了个盹。","set":"growth","art":"flask","contract":false},
     {"id":"far_scope","name":"远望镜","tier":1,"glyph":"镜","color":"#7edff4","stats":{"range":12,"damage":4},"flavor":"看得更远，也就打得更准。","set":"arcane","art":"spyglass","contract":false},
     {"id":"gold_sprout","name":"金芽叶","tier":1,"glyph":"金","color":"#ffd166","stats":{"harvest":16,"luck":8},"flavor":"每片叶子都闪着小财迷的光。","set":"fortune","art":"sprout","contract":false},
     {"id":"serpent_scale","name":"羽蛇鳞","tier":1,"glyph":"鳞","color":"#73e6cf","stats":{"dodge":6,"speed":5},"flavor":"滑不留手，连风都抓不住。","set":"guard","art":"scale","contract":false},
-    {"id":"sturdy_root","name":"盘根甲","tier":1,"glyph":"根","color":"#c89b6a","stats":{"maxHp":38,"armor":4},"flavor":"老树盘了几百年的根，扎实得很。","set":"guard","art":"root","contract":false},
+    {"id":"sturdy_root","name":"盘根甲","tier":1,"glyph":"根","color":"#c89b6a","stats":{"maxHp":30,"armor":4},"flavor":"老树盘了几百年的根，扎实得很。","set":"guard","art":"root","contract":false},
     {"id":"molten_core","name":"熔核碎晶","tier":2,"glyph":"核","color":"#ff755c","stats":{"damage":18},"flavor":"小心，它还在轻轻跳动。","set":"arcane","art":"geode","contract":false},
     {"id":"storm_crown","name":"风暴羽冠","tier":2,"glyph":"冠","color":"#70b5ff","stats":{"attackSpeed":13,"crit":3},"flavor":"雷声是它的加冕礼。","set":"hunt","art":"stormCrown","contract":false},
-    {"id":"elder_heart","name":"巨木之心","tier":2,"glyph":"木","color":"#76d795","stats":{"maxHp":73,"armor":8},"flavor":"缓慢、沉稳，仿佛能听见年轮的声音。","set":"growth","art":"trunkHeart","contract":false},
+    {"id":"elder_heart","name":"巨木之心","tier":2,"glyph":"木","color":"#76d795","stats":{"maxHp":55,"armor":8},"flavor":"缓慢、沉稳，仿佛能听见年轮的声音。","set":"growth","art":"trunkHeart","contract":false},
     {"id":"blood_thorn","name":"血棘藤","tier":2,"glyph":"血","color":"#ef6685","stats":{"lifesteal":6,"damage":12},"flavor":"它以伤害为食，再把生机还给你。","set":"growth","art":"briar","contract":false},
     {"id":"star_compass","name":"星轨罗盘","tier":2,"glyph":"罗","color":"#b29cff","stats":{"pickup":75,"harvest":16},"flavor":"不论灵砂落在哪里，它都能找到路。","set":"fortune","art":"compass","contract":false},
     {"id":"twin_meteor","name":"双生流星","tier":2,"glyph":"星","color":"#ff9e67","stats":{"crit":8,"critDmg":28},"flavor":"两颗星约好了一起坠落。","set":"arcane","art":"twinMeteor","contract":false},
     {"id":"hourglass","name":"时之沙漏","tier":2,"glyph":"时","color":"#ffdb79","stats":{"attackSpeed":15,"speed":5},"flavor":"沙子往下流，你的步伐却越来越快。","set":"hunt","art":"hourglass","contract":false},
-    {"id":"everleaf","name":"不落之叶","tier":2,"glyph":"叶","color":"#65e6a2","stats":{"dodge":16,"maxHp":24},"flavor":"它从秋天开始就没有落下来过。","set":"guard","art":"everLeaf","contract":false},
+    {"id":"everleaf","name":"不落之叶","tier":2,"glyph":"叶","color":"#65e6a2","stats":{"dodge":16,"maxHp":20},"flavor":"它从秋天开始就没有落下来过。","set":"guard","art":"everLeaf","contract":false},
     {"id":"cornucopia","name":"丰饶之角","tier":2,"glyph":"角","color":"#ffd062","stats":{"harvest":31,"luck":18},"flavor":"里面总有掏不完的好东西。","set":"fortune","art":"horn","contract":false},
     {"id":"mist_cloak","name":"雾隐斗篷","tier":2,"glyph":"雾","color":"#abc7df","stats":{"dodge":10,"speed":10,"armor":3},"flavor":"披上它，连影子都要找你好一会儿。","set":"guard","art":"hood","contract":false},
-    {"id":"bud_crown","name":"星芽王冠","tier":3,"glyph":"王","color":"#ffd267","stats":{"maxHp":37,"damage":12,"attackSpeed":8,"luck":12},"flavor":"只有被萤野认可的芽斗士才能戴上它。","set":"growth","art":"budCrown","contract":false},
+    {"id":"bud_crown","name":"星芽王冠","tier":3,"glyph":"王","color":"#ffd267","stats":{"maxHp":30,"damage":12,"attackSpeed":8,"luck":12},"flavor":"只有被萤野认可的芽斗士才能戴上它。","set":"growth","art":"budCrown","contract":false},
     {"id":"dawn_prism","name":"曦光棱镜","tier":3,"glyph":"曦","color":"#ffb563","stats":{"damage":22,"crit":6},"flavor":"第一缕晨光被折成了一道锋利的线。","set":"arcane","art":"prism","contract":false},
-    {"id":"eternal_vine","name":"永生藤蔓","tier":3,"glyph":"生","color":"#74e899","stats":{"regen":10.5,"lifesteal":7,"maxHp":52},"flavor":"枯木逢春，伤口也会悄悄愈合。","set":"growth","art":"vineLoop","contract":false},
+    {"id":"eternal_vine","name":"永生藤蔓","tier":3,"glyph":"生","color":"#74e899","stats":{"regen":10.5,"lifesteal":7,"maxHp":45},"flavor":"枯木逢春，伤口也会悄悄愈合。","set":"growth","art":"vineLoop","contract":false},
     {"id":"echo_heart","name":"回响之心","tier":3,"glyph":"心","color":"#68e6d2","stats":{"attackSpeed":23,"range":14},"flavor":"心跳每响一次，武器就轻快一分。","set":"hunt","art":"wingedHeart","contract":false},
     {"id":"lucky_clover","name":"幸运转运草","tier":3,"glyph":"运","color":"#b9ee70","stats":{"luck":39,"harvest":24,"crit":6},"flavor":"连风都忍不住把好运吹向你。","set":"fortune","art":"luckyClover","contract":false},
-    {"id":"world_tree_seed","name":"世界树之种","tier":3,"glyph":"世","color":"#ffd36a","stats":{"maxHp":89,"armor":9,"regen":6},"flavor":"只要它还活着，萤野就永远不会荒芜。","set":"guard","art":"worldSeed","contract":false},
+    {"id":"world_tree_seed","name":"世界树之种","tier":3,"glyph":"世","color":"#ffd36a","stats":{"maxHp":65,"armor":9,"regen":6},"flavor":"只要它还活着，萤野就永远不会荒芜。","set":"guard","art":"worldSeed","contract":false},
     {"id":"amber_marble","name":"琥珀弹珠","tier":0,"glyph":"珠","color":"#e8b65c","stats":{"damage":2,"critDmg":6},"flavor":"里面封着一粒远古的火星。","set":"arcane","art":"amberOrb","contract":false},
     {"id":"copper_coin","name":"好运铜钱","tier":0,"glyph":"钱","color":"#d9b25f","stats":{"harvest":6,"luck":4},"flavor":"正面是好运，反面也是。","set":"fortune","art":"coin","contract":false},
     {"id":"wind_chime","name":"风铃","tier":1,"glyph":"铃","color":"#77e0d1","stats":{"attackSpeed":7,"speed":3},"flavor":"风一过，脚步也轻了。","set":"hunt","art":"windChime","contract":false},
-    {"id":"moss_vest","name":"苔藓背甲","tier":1,"glyph":"苔","color":"#7bd790","stats":{"maxHp":39,"regen":3},"flavor":"晒一晒太阳，它还会继续长大。","set":"growth","art":"vest","contract":false},
+    {"id":"moss_vest","name":"苔藓背甲","tier":1,"glyph":"苔","color":"#7bd790","stats":{"maxHp":32,"regen":3},"flavor":"晒一晒太阳，它还会继续长大。","set":"growth","art":"vest","contract":false},
     {"id":"rune_lens","name":"符文镜片","tier":1,"glyph":"符","color":"#84b9ff","stats":{"range":12,"crit":3},"flavor":"透过它，敌人的破绽像星图一样展开。","set":"arcane","art":"runeLens","contract":false},
     {"id":"meteor_core","name":"星陨核","tier":2,"glyph":"陨","color":"#8a9cff","stats":{"damage":11,"critDmg":27},"flavor":"握久了，掌心会留下一小片星空。","set":"arcane","art":"meteorCore","contract":false},
-    {"id":"ward_bell","name":"镇魂铃","tier":2,"glyph":"镇","color":"#b8cde0","stats":{"armor":11,"maxHp":50},"flavor":"铃声响起，所有疼痛都退后一步。","set":"guard","art":"bell","contract":false},
-    {"id":"blood_vine","name":"血藤护符","tier":2,"glyph":"藤","color":"#f1708e","stats":{"lifesteal":5,"damage":10,"maxHp":20},"flavor":"每一滴血，都会长成新的护甲。","set":"growth","art":"bloodVine","contract":false},
+    {"id":"ward_bell","name":"镇魂铃","tier":2,"glyph":"镇","color":"#b8cde0","stats":{"armor":11,"maxHp":40},"flavor":"铃声响起，所有疼痛都退后一步。","set":"guard","art":"bell","contract":false},
+    {"id":"blood_vine","name":"血藤护符","tier":2,"glyph":"藤","color":"#f1708e","stats":{"lifesteal":5,"damage":10,"maxHp":15},"flavor":"每一滴血，都会长成新的护甲。","set":"growth","art":"bloodVine","contract":false},
     {"id":"prism_crown","name":"极光王冠","tier":3,"glyph":"极","color":"#9dd6ff","stats":{"damage":17,"range":17,"crit":4},"flavor":"戴上它，连远方都变得触手可及。","set":"arcane","art":"prismCrown","contract":false},
-    {"id":"phoenix_down","name":"不死鸟绒","tier":3,"glyph":"凤","color":"#ffb466","stats":{"maxHp":83,"regen":8.5,"lifesteal":6},"flavor":"它并不燃烧，只是在等下一次起飞。","set":"growth","art":"flameFeather","contract":false},
-    {"id":"revive_ember","name":"回生火种","tier":3,"glyph":"回","color":"#ff8f63","stats":{"maxHp":42,"regen":4},"special":"revive","specialShort":"消耗自身：致命伤害时以 40% 生命重生","flavor":"只要还有一点火星，故事就没有结束。","set":"growth","art":"emberEgg","contract":false},
-    {"id":"thorn_mail","name":"荆棘王甲","tier":3,"glyph":"棘","color":"#e58ca2","stats":{"armor":11,"maxHp":55},"special":"thorns","specialShort":"受伤时释放反伤冲击波","flavor":"想拥抱它的人，都得付出一点代价。","set":"guard","art":"thornMail","contract":false},
-    {"id":"blood_honey","name":"血蜜罐","tier":1,"glyph":"罐","color":"#ff7a78","stats":{"maxHp":40,"regen":4,"speed":-8},"flavor":"甜得发苦。喝一口就不想挪步，但伤口确实不疼了。","contract":true,"art":"honeyPot","set":"growth"},
-    {"id":"thorn_blood_contract","name":"荆棘血契","tier":2,"glyph":"契","color":"#e76285","stats":{"damage":18,"lifesteal":4,"maxHp":-30},"flavor":"以一滴心头血落笔，换来更锋利的每一击。","contract":true,"art":"scroll","set":"growth"},
+    {"id":"phoenix_down","name":"不死鸟绒","tier":3,"glyph":"凤","color":"#ffb466","stats":{"maxHp":60,"regen":8.5,"lifesteal":6},"flavor":"它并不燃烧，只是在等下一次起飞。","set":"growth","art":"flameFeather","contract":false},
+    {"id":"revive_ember","name":"回生火种","tier":3,"glyph":"回","color":"#ff8f63","stats":{"maxHp":35,"regen":4},"special":"revive","specialShort":"消耗自身：致命伤害时以 40% 生命重生","flavor":"只要还有一点火星，故事就没有结束。","set":"growth","art":"emberEgg","contract":false},
+    {"id":"thorn_mail","name":"荆棘王甲","tier":3,"glyph":"棘","color":"#e58ca2","stats":{"armor":11,"maxHp":45},"special":"thorns","specialShort":"受伤时释放反伤冲击波","flavor":"想拥抱它的人，都得付出一点代价。","set":"guard","art":"thornMail","contract":false},
+    {"id":"blood_honey","name":"血蜜罐","tier":1,"glyph":"罐","color":"#ff7a78","stats":{"maxHp":30,"regen":4,"speed":-8},"flavor":"甜得发苦。喝一口就不想挪步，但伤口确实不疼了。","contract":true,"art":"honeyPot","set":"growth"},
+    {"id":"thorn_blood_contract","name":"荆棘血契","tier":2,"glyph":"契","color":"#e76285","stats":{"damage":18,"lifesteal":4,"maxHp":-25},"flavor":"以一滴心头血落笔，换来更锋利的每一击。","contract":true,"art":"scroll","set":"growth"},
     {"id":"reverse_flute","name":"逆风短笛","tier":2,"glyph":"笛","color":"#61d9c1","stats":{"attackSpeed":18,"crit":4,"range":-25},"flavor":"逆着风也能吹响；声音越急，能触及的地方越短。","contract":true,"art":"flute","set":"hunt"},
-    {"id":"glass_feather","name":"玻璃蜂鸟羽","tier":3,"glyph":"玻","color":"#b8f3ff","stats":{"attackSpeed":20,"crit":8,"critDmg":25,"maxHp":-50},"flavor":"像蜂鸟振翅时留下的残影，轻盈、锋利，也一碰就碎。","contract":true,"art":"glassFeather","set":"hunt"},
+    {"id":"glass_feather","name":"玻璃蜂鸟羽","tier":3,"glyph":"玻","color":"#b8f3ff","stats":{"attackSpeed":20,"crit":8,"critDmg":25,"maxHp":-40},"flavor":"像蜂鸟振翅时留下的残影，轻盈、锋利，也一碰就碎。","contract":true,"art":"glassFeather","set":"hunt"},
     {"id":"star_reading_book","name":"贪读星典","tier":2,"glyph":"典","color":"#a596ff","stats":{"damage":18,"range":12,"attackSpeed":-12},"flavor":"翻页越快，星图越清晰；只是施法的节奏会被书页拖慢。","contract":true,"art":"book","set":"arcane"},
     {"id":"eclipse_lens","name":"日蚀镜片","tier":3,"glyph":"蚀","color":"#ffb45b","stats":{"damage":30,"crit":6,"dodge":-12},"flavor":"能把光聚成一线，也让你忘了躲开阴影。","contract":true,"art":"eclipseLens","set":"arcane"},
-    {"id":"heavy_rock_armor","name":"重岩心甲","tier":2,"glyph":"岩","color":"#b7a28a","stats":{"armor":14,"maxHp":70,"attackSpeed":-15,"speed":-8},"flavor":"每一步都像踩在山上。敌人很难破开它，你也很难追上敌人。","contract":true,"art":"stoneArmor","set":"guard"},
-    {"id":"doom_beetle_shell","name":"镇厄龟甲","tier":2,"glyph":"龟","color":"#8ecdc2","stats":{"armor":12,"maxHp":75,"regen":1,"luck":-40},"flavor":"它不带来好运，只把坏运气挡在壳外。","contract":true,"art":"tortoise","set":"guard"},
+    {"id":"heavy_rock_armor","name":"重岩心甲","tier":2,"glyph":"岩","color":"#b7a28a","stats":{"armor":14,"maxHp":60,"attackSpeed":-15,"speed":-8},"flavor":"每一步都像踩在山上。敌人很难破开它，你也很难追上敌人。","contract":true,"art":"stoneArmor","set":"guard"},
+    {"id":"doom_beetle_shell","name":"镇厄龟甲","tier":2,"glyph":"龟","color":"#8ecdc2","stats":{"armor":12,"maxHp":60,"regen":1,"luck":-40},"flavor":"它不带来好运，只把坏运气挡在壳外。","contract":true,"art":"tortoise","set":"guard"},
     {"id":"greed_cornucopia","name":"贪婪聚宝盆","tier":2,"glyph":"贪","color":"#ffc857","stats":{"harvest":45,"luck":20,"crit":-10},"flavor":"它总能涌出更多灵砂，前提是你别指望它帮你打中要害。","contract":true,"art":"treasureBowl","set":"fortune"},
     {"id":"gold_shackles","name":"黄金镣铐","tier":3,"glyph":"镣","color":"#ffd36a","stats":{"harvest":70,"pickup":70,"speed":-12,"dodge":-10},"flavor":"沉甸甸的黄金拖慢了脚步，却也把整片萤野的财气都锁在你身边。","contract":true,"art":"shackles","set":"fortune"}
   ];
@@ -800,7 +800,7 @@ window.BUD = window.BUD || {};
   B.UPGRADE_STAT_CAPS = { damage: 150, attackSpeed: 120, crit: 60, critDmg: 200, armor: 40, dodge: 30, lifesteal: 12, regen: 8, range: 120, harvest: 100, maxHp: 260, speed: 45, pickup: 240, luck: 60 };
   B.UPGRADE_CARD_VALUES = {
     damage: [4, 5, 6, 7], attackSpeed: [4, 5, 6, 7], crit: [1, 1.5, 2, 2.5], critDmg: [8, 10, 12, 15], range: [4, 5, 6, 7],
-    maxHp: [6, 8, 10, 12], armor: [1, 1.5, 2, 2.5], speed: [3, 4, 5, 6], dodge: [1, 1.5, 2, 2.5], lifesteal: [0.5, 0.75, 1, 1.25],
+    maxHp: [8, 10, 12, 15], armor: [1, 1.5, 2, 2.5], speed: [3, 4, 5, 6], dodge: [1, 1.5, 2, 2.5], lifesteal: [0.5, 0.75, 1, 1.25],
     regen: [0.25, 0.5, 0.75, 1], pickup: [10, 15, 20, 25], harvest: [4, 5, 6, 8]
   };
   B.roundUpgradeValue = function (stat, value) {

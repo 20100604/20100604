@@ -368,7 +368,14 @@
         tex.userData = { keep: true };
         this.groundTexCache[biome] = tex;
       }
-      const ground = new THREE.Mesh(new THREE.PlaneGeometry(W * S, H * S), new THREE.MeshBasicMaterial({ map: tex }));
+      const groundGeo = new THREE.PlaneGeometry(W * S, H * S, 32, 18);
+      const gpos = groundGeo.attributes.position;
+      for (let i = 0; i < gpos.count; i++) {
+        const gx = gpos.getX(i), gy = gpos.getY(i);
+        gpos.setZ(i, (Math.sin(gx * .62 + gy * .41) + Math.sin(gx * .21 - gy * .93) * .6) * .018);
+      }
+      gpos.needsUpdate = true; groundGeo.computeVertexNormals();
+      const ground = new THREE.Mesh(groundGeo, new THREE.MeshBasicMaterial({ map: tex }));
       ground.rotation.x = -Math.PI / 2;
       this.worldGroup.add(ground);
       this.addWorldScenery(biome, pal);
