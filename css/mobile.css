@@ -678,3 +678,12 @@ body.portrait-play .m-home-foot { text-align: center; font-size: 9px; white-spac
 .m-cs-weapon small { margin-left: 6px; font-size: 8px; color: #ffdf99; }
 
 .m-cs-skill { min-height: 96px; }
+
+/* v3.11：世界选择 —— 手账风景缩略卡 */
+.m-map-pick { display: flex !important; flex-direction: column; align-items: stretch !important; justify-content: flex-start; min-width: 112px; width: 112px; padding: 4px !important; gap: 2px; border-radius: 12px !important; }
+.m-map-thumb { display: block; position: relative; height: 36px; border-radius: 8px; overflow: hidden; background: linear-gradient(180deg, var(--mt, #16444d), var(--mb, #071c2e)); border: 1px solid rgba(255,255,255,.16); margin-bottom: 2px; }
+.m-map-thumb::before { content: ""; position: absolute; width: 24px; height: 24px; border-radius: 50%; right: 12px; top: 4px; background: radial-gradient(circle at 40% 35%, #fff4c5, var(--mg, #8fe7ff) 44%, transparent 72%); opacity: .8; }
+.m-map-thumb::after { content: ""; position: absolute; left: -8px; right: -8px; bottom: -9px; height: 22px; border-radius: 50%; background: color-mix(in srgb, var(--ml, #8fe7ff) 34%, #061b1b); border-top: 1px solid var(--ml, #8fe7ff); opacity: .9; }
+.m-map-thumb i { position: absolute; left: 10px; bottom: 5px; width: 4px; height: 10px; border-radius: 2px 2px 0 0; background: var(--mg, #8fe7ff); box-shadow: 13px 3px 0 -1px var(--mg, #8fe7ff), 25px -2px 0 -1px var(--ml, #8fe7ff), 38px 4px 0 -1.5px var(--mg, #8fe7ff); opacity: .65; }
+.m-map-pick b { font-size: 11.5px !important; }
+.m-map-pick small { font-size: 8.5px !important; }

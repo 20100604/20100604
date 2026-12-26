@@ -792,6 +792,7 @@
       const t = this.time;
       g.drawImage(this.getGroundCanvas(this.biome), 0, 0, W, H);
       this.drawBiomeLife(g, pal, wt);
+      this.drawWorldThemeDetails(g, pal, wt);
 
       // 雾光（屏幕空间，不受震屏影响）
       g.save();
@@ -1010,6 +1011,46 @@
     },
 
     // v5 真实感第一遍：每幅世界独有的地表微光 / 空气生命；不增加全屏渐变，手机流畅档也只画少量形状。
+    drawWorldThemeDetails(g, pal, wt) {
+      // v4.10：低对比主题地标细节，铺在地表/动态生物层之下，不参与碰撞也不遮挡预警。
+      const b = this.biome, t = this.time;
+      g.save();
+      g.globalCompositeOperation = 'lighter';
+      const px = (i, m = 1407) => 80 + ((i * 733 + m) % 1440);
+      const py = (i, m = 587) => 80 + ((i * 419 + m) % 740);
+      if (b === 'meadow') {
+        g.globalAlpha = 0.19; g.strokeStyle = pal.line; g.lineWidth = 1.3;
+        for (let i = 0; i < 12; i++) { const x = px(i), y = py(i + 3), s = 6 + (i % 3) * 3; g.beginPath(); g.arc(x, y, s, 0, TAU); g.stroke(); }
+        for (let i = 0; i < 26; i++) {
+          const x = px(i + 40), y = py(i + 20); g.fillStyle = i % 3 ? '#fff1b4' : '#ffd3de';
+          for (let k = 0; k < 4; k++) { const a = k * TAU / 4 + i; circle(g, x + Math.cos(a) * 3.5, y + Math.sin(a) * 2.5, 1.6); g.fill(); }
+        }
+      } else if (b === 'grove') {
+        g.globalAlpha = 0.18; g.strokeStyle = pal.glow; g.lineWidth = 1.4;
+        for (let i = 0; i < 10; i++) {
+          const x = px(i, 500), y = py(i, 310), r = 14 + (i % 4) * 6;
+          g.beginPath(); g.arc(x, y, r, 0, TAU); g.stroke(); g.beginPath(); g.arc(x, y, r * .48, 0, TAU); g.stroke();
+          for (let k = 0; k < 5; k++) { const a = k * TAU / 5 + i; g.beginPath(); g.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); g.lineTo(x + Math.cos(a) * (r + 11), y + Math.sin(a) * (r + 11)); g.stroke(); }
+        }
+      } else if (b === 'ember') {
+        g.globalAlpha = 0.24; g.strokeStyle = pal.glow; g.lineWidth = 1.6; g.lineCap = 'round';
+        for (let i = 0; i < 12; i++) {
+          let x = px(i, 170), y = py(i, 590); g.beginPath(); g.moveTo(x, y);
+          for (let k = 0; k < 3; k++) { x += 14 + (i + k) % 24; y += ((i * 7 + k * 13) % 25) - 12; g.lineTo(x, y); } g.stroke();
+        }
+        g.fillStyle = '#ffcf7b'; for (let i = 0; i < 18; i++) { g.globalAlpha = .22 + .1 * Math.sin(t * 2 + i); circle(g, px(i + 77), py(i + 5), 1.6 + (i % 3) * .8); g.fill(); }
+      } else if (b === 'lake') {
+        g.globalAlpha = 0.18; g.strokeStyle = '#bdf3ff'; g.lineWidth = 1.2;
+        for (let i = 0; i < 12; i++) { const x = px(i, 880), y = py(i, 140), r = 9 + (i % 4) * 5; g.beginPath(); g.ellipse(x, y, r, r * .42, 0, 0, TAU); g.stroke(); g.beginPath(); g.ellipse(x, y, r * 1.55, r * .65, 0, 0, TAU); g.stroke(); }
+        g.globalCompositeOperation = 'source-over'; for (let i = 0; i < 8; i++) { const x = px(i + 50, 660), y = py(i + 12, 200); g.globalAlpha = .26; g.fillStyle = '#4b9f86'; g.beginPath(); g.ellipse(x, y, 11, 6, i * .6, 0, TAU); g.fill(); g.globalAlpha = .4; g.fillStyle = '#ffdca0'; circle(g, x + 2, y - 1, 2); g.fill(); }
+      } else if (b === 'sky') {
+        g.globalAlpha = 0.20; g.strokeStyle = '#ffe6ae'; g.lineWidth = 1;
+        for (let i = 0; i < 7; i++) { const x = px(i, 900), y = py(i, 390), x2 = px(i + 1, 60), y2 = py(i + 2, 180); g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke(); circle(g, x2, y2, 2.3); g.fill(); }
+        g.strokeStyle = pal.line; for (let i = 0; i < 5; i++) { const x = px(i, 300), y = py(i, 700), r = 17 + i * 4; g.save(); g.translate(x, y); g.rotate(t * .05 + i); g.beginPath(); for (let k = 0; k < 4; k++) { const a = k * TAU / 4; g.moveTo(Math.cos(a) * r, Math.sin(a) * r * .65); g.lineTo(Math.cos(a + .35) * r * .4, Math.sin(a + .35) * r * .3); } g.stroke(); g.restore(); }
+      }
+      g.restore();
+    },
+
     drawBiomeLife(g, pal, wt) {
       const A = B.ARENA, low = this.mobile, n = low ? 12 : 22, t = wt;
       g.save();

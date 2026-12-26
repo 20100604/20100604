@@ -1413,3 +1413,11 @@ kbd {
   .hc-skill-head h4 { font-size: 22px; }
   .hc-skill > p { font-size: 12px; }
 }
+
+/* v4.10 选图大缩略卡：让世界选择本身成为手账里的风景卡 */
+.expedition-row { min-height: 76px !important; }
+.map-options .map-btn { height: 60px !important; padding: 0 10px 0 5px !important; gap: 8px !important; border-radius: 14px !important; }
+.map-options .map-thumb { width: 82px !important; height: 46px !important; flex-basis: 82px !important; border-radius: 11px !important; border-color: rgba(255,255,255,.22) !important; box-shadow: 0 5px 14px rgba(0,0,0,.2); }
+.map-options .map-btn-text b { font-size: 15px !important; }
+.map-options .map-btn-text i { font-size: 10px !important; }
+.character-showcase { min-height: 0; }
