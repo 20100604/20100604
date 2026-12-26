@@ -2235,6 +2235,12 @@
         case 'spore_abbess': this.drawSpitter(g, e, pal, t); break;
         case 'cinder_ram': this.drawShell(g, e, pal, t); break;
         case 'prism_lizard': this.drawShell(g, e, pal, t); break;
+        case 'burrow_maw': this.drawCrawler(g, e, pal, t); break;
+        case 'starfall_moth': this.drawHopper(g, e, pal, t); break;
+        case 'boss_mother_umbrella':
+        case 'boss_cinder_rhino':
+        case 'boss_mirage_mother':
+        case 'boss_star_moth': this.drawBoss(g, e, pal, t); break;
         default: this.drawCrawler(g, e, pal, t);
       }
       if (e.affix && B.ELITE_AFFIXES && B.ELITE_AFFIXES[e.affix]) {
@@ -2255,7 +2261,7 @@
         g.restore();
       }
       if (e.ability) {
-        const glyph = { roller: '滚', splitter: '裂', shield: '盾', shaman: '医', drift: '雾' }[e.ability];
+        const glyph = { roller: '滚', splitter: '裂', shield: '盾', shaman: '医', drift: '雾', burrow: '潜', starfall: '星' }[e.ability];
         if (glyph) {
           g.save();
           g.font = '900 13px "Microsoft YaHei", "PingFang SC", sans-serif';
@@ -2520,7 +2526,7 @@
     drawBoss(g, e, pal, t) {
       const r = e.r;
       const final = e.kind === 'boss_final';
-      const enr = e.enraged;
+      const enr = e.enraged || (final && (e.phase || 1) >= 3);
       const c1 = enr && final ? '#ff9a77' : pal[0];
       const c2 = enr && final ? '#701f3d' : pal[1];
       const c3 = pal[2], c4 = pal[3];

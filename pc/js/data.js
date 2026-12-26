@@ -7,7 +7,7 @@ window.BUD = window.BUD || {};
 
   B.TITLE = '芽斗士';
   B.SUBTITLE = '萤野狂潮';
-  B.VERSION = '4.7.0-preview1';
+  B.VERSION = '4.8.0-preview1';
 
   // 2.4 画质档位：只影响渲染精度、环境粒子与光影层，不影响战斗数值。
   B.GRAPHICS = {
@@ -775,7 +775,7 @@ window.BUD = window.BUD || {};
     { id: 'survival', name: '生存', stats: ['maxHp', 'armor', 'regen', 'dodge', 'lifesteal', 'speed'] },
     { id: 'utility', name: '功能', stats: ['pickup', 'harvest'] }
   ];
-  // v5 平衡（手机 v3.5.0 / 电脑 v4.7.0-preview1 共用同一组表值）：
+  // v5 平衡（手机 v3.5.0 / 电脑 v4.8.0-preview1 共用同一组表值）：
   // UPGRADE_STAT_BUDGETS 只限制升级卡的累计贡献；UPGRADE_STAT_CAPS 是所有来源加完后的最终面板硬上限。
   B.UPGRADE_STAT_BUDGETS = { damage: 80, attackSpeed: 80, crit: 30, critDmg: 100, armor: 24, dodge: 20, lifesteal: 8, regen: 5, range: 80, harvest: 50, maxHp: 80, speed: 30, pickup: 100 };
   B.UPGRADE_STAT_CAPS = { damage: 150, attackSpeed: 120, crit: 60, critDmg: 200, armor: 40, dodge: 30, lifesteal: 12, regen: 8, range: 120, harvest: 100, maxHp: 260, speed: 45, pickup: 240, luck: 60 };
@@ -887,7 +887,13 @@ window.BUD = window.BUD || {};
     briar_binder: { name: '根须缚者', hp: 42, dmg: 10, speed: 54, radius: 19, xp: 7, gold: 2, xpOrbs: 2, color: '#8de4a3', ranged: true },
     spore_abbess: { name: '孢伞巫后', hp: 60, dmg: 9, speed: 50, radius: 22, xp: 9, gold: 2, xpOrbs: 2, color: '#d3a0e8', ability: 'shaman' },
     cinder_ram: { name: '烬壳冲角', hp: 62, dmg: 15, speed: 80, radius: 24, xp: 8, gold: 2, xpOrbs: 2, dmgReduction: 0.08, color: '#ff9a64', ability: 'roller' },
-    prism_lizard: { name: '棱镜蜥', hp: 55, dmg: 11, speed: 64, radius: 23, xp: 8, gold: 2, xpOrbs: 2, dmgReduction: 0.08, color: '#8ce5cf', ability: 'shield' }
+    prism_lizard: { name: '棱镜蜥', hp: 55, dmg: 11, speed: 64, radius: 23, xp: 8, gold: 2, xpOrbs: 2, dmgReduction: 0.08, color: '#8ce5cf', ability: 'shield' },
+    burrow_maw: { name: '潜壤钩吻', hp: 70, dmg: 16, speed: 72, radius: 24, xp: 9, gold: 2, xpOrbs: 2, color: '#d7a477', ability: 'burrow' },
+    starfall_moth: { name: '星屑天蛾', hp: 46, dmg: 11, speed: 55, radius: 22, xp: 9, gold: 2, xpOrbs: 2, color: '#ffe7a1', ability: 'starfall' },
+    boss_mother_umbrella: { name: '菌母·千伞', hp: 1300, dmg: 23, speed: 48, radius: 82, xp: 90, gold: 45, xpOrbs: 1, boss: true, color: '#c98de8', dmgReduction: 0.08 },
+    boss_cinder_rhino: { name: '熔核巨犀', hp: 1550, dmg: 27, speed: 68, radius: 86, xp: 100, gold: 50, xpOrbs: 1, boss: true, color: '#ff8a5e', dmgReduction: 0.10 },
+    boss_mirage_mother: { name: '镜湖蜃母', hp: 1250, dmg: 22, speed: 58, radius: 80, xp: 90, gold: 45, xpOrbs: 1, boss: true, color: '#85e7fa', dmgReduction: 0.08 },
+    boss_star_moth: { name: '星蚀天蛾', hp: 1350, dmg: 24, speed: 62, radius: 82, xp: 95, gold: 48, xpOrbs: 1, boss: true, color: '#f7c7ff', dmgReduction: 0.08 }
   };
 
   B.ENEMY_COLORS = {
@@ -912,7 +918,13 @@ window.BUD = window.BUD || {};
     briar_binder: ['#a4eab3', '#3d8063', '#eedfc0', '#ffcf72'],
     spore_abbess: ['#d9b0ef', '#7b4a98', '#f6e5ff', '#d8ff92'],
     cinder_ram: ['#ffae75', '#a74f3c', '#fff0c9', '#ffe54f'],
-    prism_lizard: ['#9aeeda', '#3f8d80', '#e7fff6', '#9edbff']
+    prism_lizard: ['#9aeeda', '#3f8d80', '#e7fff6', '#9edbff'],
+    burrow_maw: ['#eac39a', '#8e5c3e', '#fff0cd', '#ffcf75'],
+    starfall_moth: ['#fff0b1', '#b77a56', '#fffbe4', '#b9e8ff'],
+    boss_mother_umbrella: ['#dca6f1', '#613a87', '#f8e8ff', '#d6ff81'],
+    boss_cinder_rhino: ['#ffae7a', '#7e3027', '#fff0c4', '#ffe052'],
+    boss_mirage_mother: ['#9fefff', '#296b8b', '#ecfcff', '#c9a5ff'],
+    boss_star_moth: ['#ffe0ff', '#7b5b9f', '#fff5ff', '#bde8ff']
   };
 
   B.ELITE_AFFIXES = {
@@ -932,6 +944,8 @@ window.BUD = window.BUD || {};
     else if (wave <= 7) pool = [['crawler', 0.23], ['hopper', 0.16], ['shell', 0.12], ['spitter', 0.09], ['bomber', 0.07], ['roller', 0.07], ['splitter', 0.05], ['shieldbug', 0.03], ['moth_dancer', 0.04], ['tide_skater', 0.035], ['briar_binder', 0.05], ['spore_abbess', 0.025], ['prism_lizard', 0.03]];
     else if (wave <= 12) pool = [['crawler', 0.19], ['hopper', 0.13], ['shell', 0.13], ['spitter', 0.09], ['bomber', 0.08], ['roller', 0.06], ['splitter', 0.04], ['shieldbug', 0.04], ['shaman', 0.03], ['moth_dancer', 0.035], ['tide_skater', 0.035], ['briar_binder', 0.05], ['spore_abbess', 0.04], ['cinder_ram', 0.035], ['prism_lizard', 0.04]];
     else pool = [['crawler', 0.16], ['hopper', 0.11], ['shell', 0.12], ['spitter', 0.09], ['bomber', 0.08], ['roller', 0.07], ['splitter', 0.04], ['shieldbug', 0.045], ['shaman', 0.035], ['drift', 0.015], ['moth_dancer', 0.035], ['tide_skater', 0.03], ['briar_binder', 0.04], ['spore_abbess', 0.04], ['cinder_ram', 0.04], ['prism_lizard', 0.035]];
+    if (wave >= 4) pool.push(['burrow_maw', 0.03]);
+    if (wave >= 6) pool.push(['starfall_moth', 0.03]);
     // 按世界给招牌新怪小幅加权（不改变守卫刷怪池，守卫不调用此函数）。
     if (biome) {
       const favorite = { meadow: ['briar_binder', 'moth_dancer'], grove: ['spore_abbess', 'briar_binder'], ember: ['cinder_ram', 'prism_lizard'], lake: ['tide_skater', 'prism_lizard'], sky: ['moth_dancer', 'tide_skater'] }[biome];
@@ -1175,6 +1189,12 @@ window.BUD = window.BUD || {};
   B.enemyActiveCapMax = function (profile) { return profile === 'low' ? 96 : (profile === 'balanced' ? 112 : 124); };
   B.isBossWave = function (wave) { return wave === 10 || wave === 20; };
   B.bossIdForWave = function (wave) { return wave === 10 ? 'boss_crown' : (wave === 20 ? 'boss_final' : null); };
+  B.BOSSES_BY_BIOME = { meadow: 'boss_crown', grove: 'boss_mother_umbrella', ember: 'boss_cinder_rhino', lake: 'boss_mirage_mother', sky: 'boss_star_moth' };
+  B.bossForWave = function (wave, mapId) {
+    if (wave === 20) return 'boss_final';
+    if (wave === 10) return B.BOSSES_BY_BIOME[mapId] || 'boss_crown';
+    return null;
+  };
 
   // 守卫模式波次生成器：有限数量的敌人 + 可选首领；返回的队列会被 UI 用于下一波预览。
   B.buildGuardWave = function (wave, difficulty) {

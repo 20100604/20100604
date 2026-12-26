@@ -2243,7 +2243,7 @@
       const wave = run.wave;
       const dur = run.waveDuration;
       const diff = run.difficulty;
-      const bossId = B.bossIdForWave(wave);
+      const bossId = B.bossForWave(wave, run.mapId);
       const bossAt = dur * (wave === 20 ? 0.4 : 0.42);
       if (bossId && !run.bossWarned && run.waveTime >= bossAt - 2.6) {
         run.bossWarned = true;
@@ -2351,7 +2351,7 @@
         burnTime: 0, burnDps: 0, burnAccum: 0, lastDx: 0, lastDy: 0,
         attackTimer: def.boss ? Math.max(1.15, 1.7 / attackRate) : (def.ranged && adventure ? Math.max(1.1, rand(0.8, 2.1) / attackRate) : rand(0.8, 2.1)),
         castT: 0, castType: '', castCount: 0, enraged: false,
-        seed: Math.random() * 20
+        seed: Math.random() * 20, phase: 1
       };
       if (run.mode === 'guard') {
         e.guardRole = def.guardRole || null;
@@ -3933,6 +3933,18 @@
         this.addFloatText(e.x, e.y - e.r - 24, '甲壳碎裂 · 破甲硬直', '#e6f6ff', 17);
         B.audio.sfx('hammer');
       }
+      if (run && e.boss && e.kind === 'boss_final' && e.hp > 0) {
+        const frac = e.hp / e.maxHp, nextPhase = frac <= 0.33 ? 3 : (frac <= 0.66 ? 2 : 1);
+        if (nextPhase > (e.phase || 1)) {
+          e.phase = nextPhase; e.attackTimer = Math.min(e.attackTimer || 1, 0.55);
+          if (e.variantTimer != null) e.variantTimer = Math.min(e.variantTimer, 1.6);
+          this.addFxRing(e.x, e.y, e.r, e.r + 150, 0.65, nextPhase === 3 ? '#ff7b82' : '#ffcf78');
+          this.addBurst(e.x, e.y, 26, nextPhase === 3 ? '#ff7b82' : '#ffcf78', 240);
+          this.shake = Math.max(this.shake, 13);
+          if (this.cb.onBanner) this.cb.onBanner(`凋零之王 · ${nextPhase === 3 ? '核心形态' : '裂甲形态'}`, nextPhase === 3 ? '最后的枯萎显露真核' : '裂甲剥落，藤根狂涌', 'danger');
+          B.audio.sfx('boss');
+        }
+      }
       // 莲丝传导：只有直接武器伤害会传导，且被传导的二次伤害标记为 mechanicDerived，不会再次传导或触发机制。
       if (run && this.tethers && this.tethers.length && !opts.mechanicDerived && opts.weaponId) {
         for (const t of this.tethers.slice()) {
@@ -4039,6 +4051,10 @@
         run.totalKills++;
         if (e.elite && e.affix === 'blight' && run.mode !== 'guard') {
           this.hazards.push({ kind: 'meteor', x: e.x, y: e.y, r: 90, t: 0, warn: 0.7, dur: 0.05, tick: 0, tickEvery: 1, playerDmg: e.dmg * 0.9, enemyDmg: 0, color: '#b9f58b' });
+        }
+        if (e.kind === 'starfall_moth' && run.mode !== 'guard') {
+          for (let i = 0; i < 8; i++) this.fireEnemyBullet(e.x, e.y, i * TAU / 8, 260, e.dmg * 0.45, '#ffe7a1', 8);
+          this.addFxRing(e.x, e.y, 12, 96, 0.34, '#ffe7a1');
         }
         if (run.inventory && run.inventory.some(w => w.id === 'bronze_gong')) {
           run.resonance = (run.resonance || 0) + 1;
@@ -4285,6 +4301,24 @@
     updateEnemyAbilities(e, dt) {
       const run = this.run, p = run.player;
       this.updateEliteAffix(e, dt);
+      if (e.ability === 'burrow') {
+        e.burrowCd = (e.burrowCd == null ? rand(2.6, 4.2) : e.burrowCd) - dt;
+        if (e.burrowCd <= 0) {
+          e.burrowCd = 5.0;
+          this.hazards.push({ kind: 'meteor', x: p.x, y: p.y, r: 82, t: 0, warn: 0.85, dur: 0.05, tick: 0, tickEvery: 1, playerDmg: e.dmg * 0.9, enemyDmg: 0, color: '#ffcf75' });
+          this.addFloatText(e.x, e.y - e.r - 18, '潜壤伏击！', '#ffcf75', 16);
+        }
+        return false;
+      }
+      if (e.ability === 'starfall') {
+        e.starCd = (e.starCd == null ? rand(3, 5) : e.starCd) - dt;
+        if (e.starCd <= 0) {
+          e.starCd = 6.0;
+          this.hazards.push({ kind: 'meteor', x: p.x, y: p.y, r: 65, t: 0, warn: 0.9, dur: 0.05, tick: 0, tickEvery: 1, playerDmg: e.dmg * 0.7, enemyDmg: 0, color: '#ffe7a1' });
+          this.addFxRing(e.x, e.y, 12, 48, 0.3, '#ffe7a1');
+        }
+        return false;
+      }
       if (e.ability === 'roller') {
         if (e.chargeState === 1) {
           e.chargeTimer -= dt;
@@ -4472,7 +4506,8 @@
         }
         return;
       }
-      const sp = e.speed * (e.slowTime > 0 ? e.slowFactor : 1) * (e.enraged ? 1.28 : 1) * (1 + Math.min(1.9, overtime * 0.055));
+      const phase = e.phase || 1;
+      const sp = e.speed * (e.slowTime > 0 ? e.slowFactor : 1) * (e.enraged ? 1.28 : 1) * (1 + Math.min(1.9, overtime * 0.055)) * (e.kind === 'boss_final' ? (phase >= 3 ? 1.22 : (phase === 2 ? 1.1 : 1)) : 1);
       if (dist > 140) {
         e.x += dx / dist * sp * dt;
         e.y += dy / dist * sp * dt;
@@ -4489,10 +4524,10 @@
       }
       e.attackTimer -= dt;
       if (e.attackTimer <= 0) {
-        e.castType = e.kind === 'boss_final' ? (e.castCount % 2 === 0 ? 'ring' : 'fan') : 'ring';
-        e.castT = e.kind === 'boss_final' ? 0.62 : 0.75;
+        e.castType = (e.kind === 'boss_final' || e.kind === 'boss_cinder_rhino') ? (e.castCount % 2 === 0 ? 'ring' : 'fan') : 'ring';
+        e.castT = e.kind === 'boss_final' ? (phase >= 3 ? 0.46 : 0.62) : 0.75;
         e.castCount++;
-        e.attackTimer = Math.max(1.15, (e.kind === 'boss_final' ? 2.15 : 2.75) * (e.enraged ? 0.7 : 1) / rate);
+        e.attackTimer = Math.max(1.0, (e.kind === 'boss_final' ? (phase >= 3 ? 1.65 : (phase === 2 ? 1.9 : 2.15)) : 2.75) * (e.enraged ? 0.7 : 1) / rate);
       }
     }
 
@@ -4516,27 +4551,52 @@
       const ang = Math.atan2(p.y - e.y, p.x - e.x);
       const color = e.def.color;
       const dmg = e.dmg * 0.5;
-      const count = e.kind === 'boss_final' ? (e.enraged ? 20 : 16) : 12;
-      if (e.castType === 'fan') {
-        for (let i = -2; i <= 2; i++) {
-          this.fireEnemyBullet(e.x, e.y, ang + i * 0.17, 305, dmg, color, 9);
+      const phase = e.phase || 1;
+      if (e.kind === 'boss_mother_umbrella') {
+        // 菌母：外圈孢子弹幕 + 内圈慢弹
+        for (let i = 0; i < 14; i++) this.fireEnemyBullet(e.x, e.y, i * TAU / 14 + e.castCount * 0.2, 195, dmg * 0.9, color, 9);
+        for (let i = 0; i < 8; i++) this.fireEnemyBullet(e.x, e.y, i * TAU / 8 - e.castCount * 0.25, 145, dmg * 0.75, '#d9ff91', 8);
+        if (e.castCount % 3 === 0) this.summonAdds(e, 2);
+      } else if (e.kind === 'boss_cinder_rhino') {
+        // 熔核巨犀：交替扇形冲锋弹与震地环
+        if (e.castCount % 2 === 0) {
+          for (let i = -3; i <= 3; i++) this.fireEnemyBullet(e.x, e.y, ang + i * 0.14, 320, dmg, color, 9);
+        } else {
+          for (let i = 0; i < 12; i++) this.fireEnemyBullet(e.x, e.y, i * TAU / 12 + e.castCount * 0.24, 215, dmg, '#ffbd6d', 9);
         }
+        if (e.castCount % 4 === 0) this.summonAdds(e, 2);
+      } else if (e.kind === 'boss_mirage_mother') {
+        // 镜湖蜃母：交错水刃环
+        for (let i = 0; i < 12; i++) this.fireEnemyBullet(e.x, e.y, i * TAU / 12 + e.castCount * 0.2, 225, dmg * 0.9, color, 8);
+        for (let i = 0; i < 12; i++) this.fireEnemyBullet(e.x, e.y, i * TAU / 12 - e.castCount * 0.2, 175, dmg * 0.72, '#c9a5ff', 7);
+        if (e.castCount % 3 === 0) this.summonAdds(e, 2);
+      } else if (e.kind === 'boss_star_moth') {
+        // 星蚀天蛾：星尘扇 + 六角星环
+        for (let i = -3; i <= 3; i++) this.fireEnemyBullet(e.x, e.y, ang + i * 0.13, 315, dmg * 0.9, color, 9);
+        for (let i = 0; i < 6; i++) this.fireEnemyBullet(e.x, e.y, i * TAU / 6 + e.castCount * 0.3, 190, dmg * 0.8, '#bde8ff', 8);
+        if (e.castCount % 3 === 0) this.summonAdds(e, 2);
       } else {
-        for (let i = 0; i < count; i++) {
-          const a = ang + i * TAU / count + e.castCount * 0.27;
-          this.fireEnemyBullet(e.x, e.y, a, e.kind === 'boss_final' ? 235 : 212, dmg, color, 9);
-        }
-        if (e.enraged) {
-          const n2 = Math.floor(count / 2);
-          for (let i = 0; i < n2; i++) {
-            const a = ang + i * TAU / n2 + e.castCount * 0.31;
-            this.fireEnemyBullet(e.x, e.y, a, 170, dmg, '#ffb26f', 8);
+        const count = e.kind === 'boss_final' ? (e.enraged ? 20 : (phase >= 3 ? 22 : (phase === 2 ? 18 : 16))) : 12;
+        if (e.castType === 'fan') {
+          const fan = phase >= 3 ? 4 : 2;
+          for (let i = -fan; i <= fan; i++) this.fireEnemyBullet(e.x, e.y, ang + i * 0.17, 305, dmg, color, 9);
+        } else {
+          for (let i = 0; i < count; i++) {
+            const a = ang + i * TAU / count + e.castCount * 0.27;
+            this.fireEnemyBullet(e.x, e.y, a, e.kind === 'boss_final' ? 235 : 212, dmg, color, 9);
+          }
+          if (e.enraged || (e.kind === 'boss_final' && phase >= 2)) {
+            const n2 = Math.floor(count / 2);
+            for (let i = 0; i < n2; i++) {
+              const a = ang + i * TAU / n2 + e.castCount * 0.31;
+              this.fireEnemyBullet(e.x, e.y, a, 170, dmg, '#ffb26f', 8);
+            }
           }
         }
+        if (e.castCount % 3 === 0) this.summonAdds(e, e.kind === 'boss_final' ? 3 : 2);
       }
       this.addFxRing(e.x, e.y, e.r * 0.85, e.r + 66, 0.36, color);
       this.shake = Math.max(this.shake, 4);
-      if (e.castCount % 3 === 0) this.summonAdds(e, e.kind === 'boss_final' ? 3 : 2);
     }
 
     summonAdds(e, n) {
