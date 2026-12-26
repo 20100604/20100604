@@ -47,10 +47,11 @@
   function disposeObject(obj) {
     if (!obj) return;
     obj.traverse(o => {
-      if (o.geometry) o.geometry.dispose();
+      if (o.geometry && !(o.geometry.userData && o.geometry.userData.keep)) o.geometry.dispose();
       if (o.material) {
         const mats = Array.isArray(o.material) ? o.material : [o.material];
         for (const m of mats) {
+          if (m.userData && m.userData.keep) continue;
           const keepMap = !!(m.map && m.map.userData && m.map.userData.keep);
           if (m.map && !keepMap) m.map.dispose();
           m.dispose();
@@ -71,6 +72,7 @@
       this.octx = this.overlay ? this.overlay.getContext('2d') : null;
       this.enemyMap = new Map(); this.propMap = new Map();
       this.enemyGeo = {}; this.enemyMat = new Map();
+      this.groundTexCache = {};
       this.builtBiome = ''; this.builtWave = -1;
       this.hazardMeshes = []; this.zoneMeshes = []; this.mineMeshes = [];
       this._target = null; this._targetAt = 0; this._viewWeapon = '';
@@ -339,15 +341,21 @@
       const pal = B.BIOMES[biome] || B.BIOMES.meadow;
       this.builtBiome = biome; this.builtWave = run.wave;
       this.scene.background = new THREE.Color(pal.bottom || '#07191b');
-      this.scene.fog = new THREE.FogExp2(pal.bottom || '#07191b', 0.020);
+      this.scene.fog = new THREE.FogExp2(pal.bottom || '#07191b', biome === 'grove' ? 0.025 : (biome === 'sky' ? 0.017 : 0.020));
       this.hemi.color.set(pal.top || '#9fe7cb'); this.hemi.groundColor.set(pal.bottom || '#07191b');
       // 地表：复用原版程序化地表贴图，精确保持 2D 坐标对应
-      const tex = new THREE.CanvasTexture(g.getGroundCanvas(biome));
-      if ('encoding' in tex) tex.encoding = THREE.sRGBEncoding;
-      tex.anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
+      let tex = this.groundTexCache[biome];
+      if (!tex) {
+        tex = new THREE.CanvasTexture(g.getGroundCanvas(biome));
+        if ('encoding' in tex) tex.encoding = THREE.sRGBEncoding;
+        tex.anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
+        tex.userData = { keep: true };
+        this.groundTexCache[biome] = tex;
+      }
       const ground = new THREE.Mesh(new THREE.PlaneGeometry(W * S, H * S), new THREE.MeshBasicMaterial({ map: tex }));
       ground.rotation.x = -Math.PI / 2;
       this.worldGroup.add(ground);
+      this.addWorldScenery(biome, pal);
       // 边界微光
       const borderPts = [
         X3(ARENA.x), 0.035, Z3(ARENA.y), X3(ARENA.x + ARENA.w), 0.035, Z3(ARENA.y),
@@ -368,6 +376,93 @@
         this.propMap.set(o.uid, { group: prop, ob: o });
       }
       this.atmo.material.color.set('#ffffff');
+    }
+
+    addWorldScenery(biome, pal) {
+      // v4.9：按世界铺实例化的草叶/花、菌伞、碎石或星屑；只读装饰，不占碰撞。
+      const g = this.game;
+      const q = this.settings.quality || 'high';
+      const density = q === 'low' ? 0.45 : (q === 'medium' ? 0.72 : 1);
+      const rng = (seed => { let a = seed >>> 0; return () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; }; })(biome.length * 7717 + 1337);
+      const dummy = new THREE.Object3D();
+      const addInstanced = (geo, color, count, makeMatrix, emissive) => {
+        if (count < 1) return null;
+        const mat = lamMat(color, emissive || null);
+        const inst = new THREE.InstancedMesh(geo, mat, count);
+        for (let i = 0; i < count; i++) {
+          makeMatrix(dummy, i);
+          dummy.updateMatrix();
+          inst.setMatrixAt(i, dummy.matrix);
+        }
+        inst.instanceMatrix.needsUpdate = true;
+        inst.frustumCulled = false;
+        this.worldGroup.add(inst);
+        return inst;
+      };
+      const valid = (x, z) => {
+        if (x < ARENA.x + 14 || x > ARENA.x + ARENA.w - 14 || z < ARENA.y + 14 || z > ARENA.y + ARENA.h - 14) return false;
+        for (const o of g.obstacles) {
+          if (o.dead) continue;
+          if (Math.hypot(x - o.x, z - o.y) < o.r + 12) return false;
+        }
+        return true;
+      };
+      const placeRandom = (fill) => {
+        const pts = [];
+        let guard = 0;
+        while (pts.length < fill.count && guard++ < fill.count * 12) {
+          const x = ARENA.x + 20 + rng() * (ARENA.w - 40), y = ARENA.y + 20 + rng() * (ARENA.h - 40);
+          if (valid(x, y)) pts.push([x, y]);
+        }
+        return pts;
+      };
+      const yScale = q === 'low' ? 0.7 : 1;
+      if (biome === 'ember') {
+        const rubble = placeRandom({ count: Math.round(100 * density) });
+        addInstanced(new THREE.ConeGeometry(0.12, 0.26, 4), pal.stone || '#7e5040', rubble.length, (d, i) => {
+          const [x, y] = rubble[i], s = 0.55 + rng() * 0.9;
+          d.position.set(X3(x), 0.12 * s, Z3(y)); d.rotation.set(0, rng() * TAU, 0); d.scale.set(s, s * yScale, s);
+        });
+        const sparks = placeRandom({ count: Math.round(42 * density) });
+        addInstanced(new THREE.SphereGeometry(0.045, 5, 4), pal.glow || '#ff9b61', sparks.length, (d, i) => {
+          const [x, y] = sparks[i]; d.position.set(X3(x), 0.045 + rng() * 0.05, Z3(y)); d.rotation.set(0, 0, 0); d.scale.setScalar(0.6 + rng() * 0.8);
+        }, pal.glow || '#ff9b61');
+      } else if (biome === 'lake' || biome === 'sky') {
+        const isLake = biome === 'lake';
+        const reeds = placeRandom({ count: Math.round((isLake ? 105 : 70) * density) });
+        addInstanced(new THREE.ConeGeometry(isLake ? 0.055 : 0.07, isLake ? 0.55 : 0.4, 4), isLake ? (pal.line || '#a9e7ff') : '#b9a6ef', reeds.length, (d, i) => {
+          const [x, y] = reeds[i], s = 0.6 + rng() * 0.8;
+          d.position.set(X3(x), 0.28 * s * yScale, Z3(y)); d.rotation.set(isLake ? (rng() - .5) * .2 : rng() * .6, rng() * TAU, isLake ? (rng() - .5) * .25 : rng() * .6); d.scale.set(s, s * yScale, s);
+        });
+        const pads = placeRandom({ count: Math.round((isLake ? 68 : 32) * density) });
+        const padGeo = isLake ? new THREE.CircleGeometry(0.14, 9) : new THREE.OctahedronGeometry(0.075, 0);
+        addInstanced(padGeo, isLake ? '#62c4a0' : (pal.glow || '#ffd19c'), pads.length, (d, i) => {
+          const [x, y] = pads[i], s = 0.65 + rng() * 0.9;
+          if (isLake) { d.position.set(X3(x), 0.018 + rng() * .01, Z3(y)); d.rotation.set(-Math.PI / 2, 0, rng() * TAU); d.scale.set(s, s * .62, 1); }
+          else { d.position.set(X3(x), 0.12 + rng() * .08, Z3(y)); d.rotation.set(rng() * TAU, rng() * TAU, rng() * TAU); d.scale.setScalar(s * .8); }
+        }, isLake ? null : (pal.glow || '#ffd19c'));
+      } else if (biome === 'grove') {
+        const shrooms = placeRandom({ count: Math.round(62 * density) });
+        addInstanced(new THREE.SphereGeometry(0.1, 7, 4, 0, TAU, 0, Math.PI / 2), pal.glow || '#ad97ff', shrooms.length, (d, i) => {
+          const [x, y] = shrooms[i], s = 0.55 + rng() * 0.9;
+          d.position.set(X3(x), 0.13 * s * yScale, Z3(y)); d.rotation.set(0, rng() * TAU, 0); d.scale.set(1, .55, 1).multiplyScalar(s); d.scale.y = s * .55 * yScale;
+        }, pal.glow || '#ad97ff');
+        const stems = placeRandom({ count: Math.round(52 * density) });
+        addInstanced(new THREE.ConeGeometry(0.03, 0.3, 4), '#75b8a0', stems.length, (d, i) => {
+          const [x, y] = stems[i], s = .5 + rng(); d.position.set(X3(x), 0.13 * s * yScale, Z3(y)); d.rotation.set(0, rng() * TAU, (rng() - .5) * .25); d.scale.set(s, s * yScale, s);
+        });
+      } else {
+        const blades = placeRandom({ count: Math.round(360 * density) });
+        addInstanced(new THREE.ConeGeometry(0.035, 0.34, 3), '#5fae8c', blades.length, (d, i) => {
+          const [x, y] = blades[i], s = 0.55 + rng() * 0.9;
+          d.position.set(X3(x), 0.13 * s * yScale, Z3(y)); d.rotation.set((rng() - .5) * .2, rng() * TAU, (rng() - .5) * .28); d.scale.set(s, s * yScale, s);
+        });
+        const flowers = placeRandom({ count: Math.round(95 * density) });
+        addInstanced(new THREE.SphereGeometry(0.055, 5, 4), pal.firefly || '#ffe48c', flowers.length, (d, i) => {
+          const [x, y] = flowers[i], s = .55 + rng() * .8;
+          d.position.set(X3(x), 0.16 + rng() * .05, Z3(y)); d.rotation.set(0, rng() * TAU, 0); d.scale.set(s, s * .8, s);
+        }, pal.firefly || '#ffe48c');
+      }
     }
 
     buildProp(o, pal) {
@@ -441,44 +536,158 @@
       const key = (e.def.color || '#9de8c0') + (e.elite ? 'e' : '') + (e.boss ? 'b' : '');
       if (this.enemyMat.has(key)) return this.enemyMat.get(key);
       const m = lamMat(e.def.color || '#9de8c0', e.boss ? '#ffd27c' : null);
+      m.userData = { keep: true };
       this.enemyMat.set(key, m); return m;
     }
+    enemyGeoFor(key) {
+      if (this.enemyGeo[key]) return this.enemyGeo[key];
+      let g;
+      if (key === 'n_ico') g = new THREE.IcosahedronGeometry(1, 0);
+      else if (key === 'n_cone') g = new THREE.ConeGeometry(1, 2, 7);
+      else if (key === 'n_octa') g = new THREE.OctahedronGeometry(1, 0);
+      else if (key === 'n_dodeca') g = new THREE.DodecahedronGeometry(1, 0);
+      else if (key === 'n_dodeca1') g = new THREE.DodecahedronGeometry(1, 1);
+      else if (key === 'n_sphere') g = new THREE.SphereGeometry(1, 9, 6);
+      else if (key === 'n_cap') g = new THREE.SphereGeometry(1, 10, 6, 0, TAU, 0, Math.PI / 2);
+      else if (key === 'n_cyl') g = new THREE.CylinderGeometry(0.6, 0.85, 1, 6);
+      else if (key === 'n_torus') g = new THREE.TorusGeometry(1, 0.12, 5, 16);
+      else if (key === 'n_box') g = new THREE.BoxGeometry(1, 1, 1);
+      else g = new THREE.TetrahedronGeometry(1, 0);
+      g.userData = Object.assign({}, g.userData, { keep: true });
+      this.enemyGeo[key] = g; return g;
+    }
     makeEnemy(e) {
-      const grp = new THREE.Group();
-      const R = e.r * S;
-      const k = e.kind === 'crawler' ? 'ico' : (e.kind === 'hopper' ? 'cone' : (e.kind === 'spitter' ? 'octa' : 'dodeca'));
-      if (!this.enemyGeo[k]) {
-        this.enemyGeo[k] = k === 'ico' ? new THREE.IcosahedronGeometry(1, 0) : (k === 'cone' ? new THREE.ConeGeometry(1, 1.8, 7) : (k === 'octa' ? new THREE.OctahedronGeometry(1, 0) : new THREE.DodecahedronGeometry(1, 0)));
+      // v4.9 ModelFactory：按种类拆分身体 / 翼 / 足 / 盾 / 菌盖 / 光环；共享缓存几何与材质，程序化动画。
+      const grp = new THREE.Group(), R = e.r * S, k = e.kind, boss = !!e.boss;
+      const mat = this.enemyMaterial(e), refs = { body: null, bodyBaseY: 0, limbs: [], wings: [], aura: null, shield: null, hat: null };
+      const add = (key, x, y, z, sx, sy, sz, material, rx, ry, rz) => {
+        const m = new THREE.Mesh(this.enemyGeoFor(key), material || mat);
+        m.position.set(x, y, z); m.scale.set(sx, sy, sz == null ? sx : sz);
+        if (rx || ry || rz) m.rotation.set(rx || 0, ry || 0, rz || 0);
+        grp.add(m); return m;
+      };
+      const eyeMat = basicMat(boss ? '#ffe27a' : '#fff5c8', 1);
+      let bodyKey = 'n_dodeca', bx = R * 1.05, by = R * 1.05, bz = R * 1.0, bodyY = R * 1.05;
+      const moth = k === 'hopper' || k === 'moth_dancer' || k === 'starfall_moth' || k === 'tide_skater';
+      const crawler = k === 'crawler' || k === 'burrow_maw' || k === 'splitter' || k === 'splitlet';
+      const flower = k === 'spitter' || k === 'briar_binder' || k === 'drift';
+      const shroom = k === 'shaman' || k === 'spore_abbess';
+      if (moth) { bodyKey = 'n_cone'; bx = R * .82; by = R * 1.5; bz = R * .72; bodyY = R * 1.0; }
+      else if (crawler) { bodyKey = 'n_ico'; bx = R * 1.05; by = R * .78; bz = R * 1.3; bodyY = R * .8; }
+      else if (flower) { bodyKey = 'n_octa'; bx = R * .95; by = R * 1.2; bz = R * .95; bodyY = R * .95; }
+      else if (k === 'bomber') { bodyKey = 'n_sphere'; bx = R * 1.1; by = R * 1.05; bz = R * 1.1; bodyY = R * 1.0; }
+      else if (k === 'prism_lizard' || k === 'shieldbug') { bodyKey = 'n_dodeca'; bx = R * 1.08; by = R * .95; bz = R * 1.05; bodyY = R * .95; }
+      else if (boss) { bodyKey = 'n_dodeca1'; bx = R * 1.18; by = R * 1.16; bz = R * 1.12; bodyY = R * 1.1; }
+      let body = add(bodyKey, 0, bodyY, 0, bx, by, bz, mat);
+      if (shroom) {
+        body.scale.set(R * .72, R * 1.15, R * .72); body.position.y = R * .9;
+        const hat = add('n_cap', 0, R * 1.55, 0, R * 1.25, R * .78, R * 1.25, lamMat(k === 'spore_abbess' ? '#e2b5f0' : '#b7dba2', '#7a5fae'));
+        refs.hat = hat;
       }
-      const geo = e.boss ? (this.enemyGeo.dodeca || (this.enemyGeo.dodeca = new THREE.DodecahedronGeometry(1, 1))) : this.enemyGeo[k];
-      const body = mesh(geo, this.enemyMaterial(e), 0, R * (e.boss ? 1.2 : 1.05), 0, R * (e.boss ? 1.25 : 1.05), R * (e.boss ? 1.35 : 1.1), R * (e.boss ? 1.25 : 1.05));
-      grp.add(body);
-      const eyeMat = basicMat(e.boss ? '#ffe27a' : '#fff5c8', 1);
-      for (const sx of [-1, 1]) grp.add(mesh(new THREE.SphereGeometry(1, 6, 4), eyeMat, sx * R * 0.34, R * 1.2, -R * 0.82, R * 0.16));
-      if (e.elite || e.boss) {
-        const crownMat = lamMat(e.boss ? '#e7a84b' : '#ffd36f', '#ffbb4a');
-        for (let i = -1; i <= 1; i++) grp.add(mesh(new THREE.ConeGeometry(R * 0.14, R * (e.boss ? 0.55 : 0.38), 5), crownMat, i * R * 0.34, R * (e.boss ? 2.2 : 1.7), 0));
+      refs.body = body; refs.bodyBaseY = body.position.y;
+      // 眼睛与标志性特征
+      const eyeY = shroom ? R * 1.08 : (moth ? R * 1.15 : bodyY + R * .2);
+      for (const sx of [-1, 1]) add('n_sphere', sx * R * .32, eyeY, -bz * .83, R * .155, R * .155, R * .12, eyeMat);
+      if (crawler) {
+        for (let i = 0; i < 3; i++) for (const sx of [-1, 1]) {
+          const l = add('n_cyl', sx * R * .92, R * .28, (i - 1) * R * .48, R * .12, R * .55, R * .12, mat, 0, 0, sx * .85);
+          refs.limbs.push(l);
+        }
+        for (const sx of [-1, 1]) add('n_cone', sx * R * .26, R * 1.55, -R * .85, R * .07, R * .42, R * .07, eyeMat, -0.35, 0, sx * .3);
       }
-      if (e.boss) {
-        const wingMat = lamMat(e.def.color || '#b98752', '#6b4e3d');
-        for (const sx of [-1, 1]) grp.add(mesh(new THREE.ConeGeometry(R * 0.6, R * 1.9, 5), wingMat, sx * R * 1.25, R * 1.7, R * 0.15, 1, 1, 0.45)).rotation.z = sx * -0.55;
+      if (moth) {
+        const wingMat = lamMat(k === 'moth_dancer' ? '#ffd1f2' : (k === 'starfall_moth' ? '#fff0b1' : (e.def.color || '#9de8c0')), k === 'starfall_moth' ? '#ffe27a' : null);
+        for (const sx of [-1, 1]) {
+          const w = add('n_octa', sx * R * 1.05, R * 1.25, R * .15, R * .75, R * 1.0, R * .16, wingMat, 0, 0, sx * .62);
+          refs.wings.push({ mesh: w, baseZ: sx * .62, side: sx });
+        }
       }
-      grp.userData = { bob: (e.uid % 10) * 0.3 };
+      if (k === 'roller' || k === 'cinder_ram') {
+        add('n_torus', 0, bodyY, 0, R * 1.05, R * 1.05, R * 1.05, basicMat('#ffd58a', .5), Math.PI / 2, 0, 0);
+        if (k === 'cinder_ram') add('n_cone', 0, R * .85, -R * 1.15, R * .26, R * .62, R * .26, lamMat('#ffd27c', '#ff9b61'), -Math.PI / 2, 0, 0);
+      }
+      if (k === 'bomber') {
+        add('n_cone', R * .18, R * 2.05, R * .05, R * .12, R * .42, R * .12, lamMat('#9b6a48', '#ffb86a'), 0, 0, -.25);
+        add('n_sphere', R * .25, R * 2.25, R * .05, R * .16, R * .16, R * .16, basicMat('#ffe7a0', 1));
+      }
+      if (k === 'shieldbug' || k === 'prism_lizard') {
+        const sh = add('n_octa', 0, R * 1.02, -R * .82, R * .88, R * 1.15, R * .22, lamMat(k === 'prism_lizard' ? '#b7f6ee' : '#c8f3de', '#80d7db'));
+        refs.shield = sh;
+      }
+      if (flower || k === 'drift') {
+        for (let i = 0; i < 4; i++) {
+          const a = i * TAU / 4 + .4;
+          const petal = add('n_cone', Math.cos(a) * R * .72, R * 1.35, Math.sin(a) * R * .72, R * .22, R * .4, R * .22, lamMat(k === 'briar_binder' ? '#a4e8ae' : k === 'drift' ? '#d5bdff' : '#e5b8f2', e.def.color), 0, 0, Math.cos(a) * -.45);
+          refs.limbs.push(petal);
+        }
+        if (k === 'drift') for (let i = 0; i < 4; i++) refs.limbs.push(add('n_cone', (i - 1.5) * R * .25, R * .25, R * .25, R * .09, R * .7, R * .09, basicMat('#e7d8ff', .65)));
+      }
+      if (k === 'splitter' || k === 'splitlet') add('n_sphere', 0, bodyY, -R * .86, R * .30, R * .30, R * .2, basicMat('#fff0ff', .92));
+      if (boss) {
+        if (k === 'boss_mother_umbrella') {
+          add('n_cap', 0, R * 1.85, 0, R * 1.55, R * .9, R * 1.55, lamMat('#e2b5f0', '#b27be0'));
+          for (let i = 0; i < 5; i++) { const a = i * TAU / 5; add('n_sphere', Math.cos(a) * R * .9, R * 2.26, Math.sin(a) * R * .62, R * .15, R * .12, R * .15, basicMat('#f6e5ff', .95)); }
+        } else {
+          const wingMat = lamMat(e.def.color || '#b98752', '#6b4e3d');
+          for (const sx of [-1, 1]) refs.wings.push({ mesh: add('n_octa', sx * R * 1.35, R * 1.7, R * .15, R * .7, R * 1.35, R * .22, wingMat, 0, 0, sx * -.55), baseZ: sx * -.55, side: sx });
+        }
+        if (k === 'boss_cinder_rhino') add('n_cone', 0, R * 1.08, -R * 1.35, R * .4, R * .9, R * .4, lamMat('#ffe077', '#ff9b61'), -Math.PI / 2, 0, 0);
+        if (k === 'boss_mirage_mother') {
+          for (let i = 0; i < 2; i++) { const ring = add('n_torus', 0, R * (1.5 + i * .24), 0, R * (1.45 - i * .22), R * (1.45 - i * .22), R * 1.2, basicMat(i ? '#c9a5ff' : '#a9e7ff', .55), Math.PI / 2 + i * .2, 0, i * .3); refs.limbs.push(ring); }
+        }
+        if (k === 'boss_star_moth') { add('n_octa', 0, R * 1.25, -R * .78, R * .5, R * .7, R * .35, basicMat('#ffe58a', .95)); }
+        if (k === 'boss_final') for (const sx of [-1, 1]) add('n_cone', sx * R * .57, R * 2.2, 0, R * .15, R * .75, R * .15, lamMat('#4b2b3d', '#ff947a'), 0, 0, sx * -.35);
+      }
+      if (e.elite || boss) {
+        const crownMat = lamMat(boss ? '#e7a84b' : '#ffd36f', '#ffbb4a');
+        for (let i = -1; i <= 1; i++) add('n_cone', i * R * .34, R * (boss ? 2.35 : 1.78), 0, R * .14, R * (boss ? .55 : .38), R * .14, crownMat);
+        refs.aura = add('n_torus', 0, R * .08, 0, R * 1.45, R * 1.45, R * 1.45, basicMat('#ffd56e', .58), Math.PI / 2, 0, 0);
+      }
+      // 精英词缀外显：甲化=银甲片 / 疾风=风环 / 腐孢=绿囊 / 唤群=号角 / 雷引=电环
+      if (e.elite && e.affix) {
+        const af = B.ELITE_AFFIXES && B.ELITE_AFFIXES[e.affix];
+        const ac = af ? af.color : '#ffd56e';
+        if (e.affix === 'armored') for (const sx of [-1, 1]) add('n_box', sx * R * .68, bodyY + R * .35, R * .12, R * .36, R * .7, R * .95, lamMat('#bfd5d1', '#d7ffff'), 0, 0, sx * -.2);
+        if (e.affix === 'gale') add('n_torus', 0, R * 2.05, R * .1, R * .9, R * .9, R * .9, basicMat(ac, .75), Math.PI / 2, 0, 0);
+        if (e.affix === 'blight') add('n_sphere', 0, R * 2.0, R * .1, R * .36, R * .28, R * .36, lamMat('#b9f58b', '#8edc78'));
+        if (e.affix === 'caller') add('n_cone', 0, R * 2.15, R * .05, R * .16, R * .5, R * .16, basicMat(ac, .95), 0, 0, .25);
+        if (e.affix === 'storm') add('n_torus', 0, R * 2.05, 0, R * .62, R * .62, R * .62, basicMat(ac, .8), 0, 0, .4);
+      }
+      grp.userData = { refs, kind: k, bob: (e.uid % 10) * 0.3 };
       return grp;
     }
     syncEnemies(now, run) {
       const seen = new Set();
+      const p = run.player;
       for (const e of this.game.enemies) {
         if (e.dead || e.spawnT > 0) continue;
         seen.add(e.uid);
         let ent = this.enemyMap.get(e.uid);
         if (!ent) { const group = this.makeEnemy(e); this.dynamicGroup.add(group); ent = { group, kind: e.kind }; this.enemyMap.set(e.uid, ent); }
-        const g = ent.group;
+        const g = ent.group, refs = g.userData.refs, t = now * 2.2 + e.seed;
         g.position.set(X3(e.x), Math.sin(now * 2.2 + e.uid) * 0.04 * (e.boss ? 0.5 : 1), Z3(e.y));
-        const p = this.game.run.player;
         g.rotation.y = Math.atan2(-(p.x - e.x), -(p.y - e.y));
-        if (e.shellTime > 0) g.scale.setScalar(1 + Math.sin(now * 9) * 0.02);
-        else g.scale.setScalar(1);
+        if (refs) {
+          if (refs.body) {
+            refs.body.position.y = refs.bodyBaseY + Math.sin(t * 1.4) * (e.boss ? .025 : .035) * e.r * S;
+            refs.body.rotation.z = (e.chargeState === 1 ? -.10 : Math.sin(t * 1.6) * (e.kind === 'bomber' ? .09 : .035));
+            refs.body.rotation.x = (e.ability === 'roller' && e.chargeState === 1 ? .12 : 0);
+          }
+          for (let i = 0; i < refs.wings.length; i++) {
+            const w = refs.wings[i], flap = Math.sin(now * (e.kind === 'starfall_moth' || e.kind === 'boss_star_moth' ? 5.2 : 8) + i * 1.2) * (e.kind === 'boss_star_moth' ? .25 : .38);
+            w.mesh.rotation.z = w.baseZ + w.side * flap;
+          }
+          for (let i = 0; i < refs.limbs.length; i++) {
+            const l = refs.limbs[i];
+            l.rotation.x = Math.sin(now * (e.ability === 'roller' && e.chargeState === 2 ? 15 : 7) + i * 1.6) * .26;
+            if (e.kind === 'boss_mirage_mother') l.rotation.z += 0.01;
+          }
+          if (refs.aura) refs.aura.rotation.z = now * .65;
+          if (refs.shield) refs.shield.position.z = -e.r * S * (.82 + (e.ability === 'shield' ? .06 : 0));
+        }
+        const shell = e.shellTime > 0 ? 1 + Math.sin(now * 9) * .02 : 1;
+        const hit = 1 + Math.min(0.18, (e.hitFlash || 0) * 0.9);
+        g.scale.setScalar(shell * hit);
       }
       for (const [uid, ent] of this.enemyMap) {
         if (seen.has(uid)) continue;
@@ -489,7 +698,8 @@
     syncWorld(force) {
       const g = this.game, run = g.run;
       if (!run) return;
-      if (force || !this.scene || this.builtBiome !== (g.biome || run.mapId) || this.builtWave !== run.wave) this.makeWorld();
+      // v4.9：世界按 biome 缓存，不再每波重建；切图/重新进入由 force 或 biome 变化触发。
+      if (force || !this.scene || this.builtBiome !== (g.biome || run.mapId)) this.makeWorld();
       for (const entry of this.propMap.values()) entry.group.visible = !entry.ob.dead;
     }
 

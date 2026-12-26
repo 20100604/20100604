@@ -1,4 +1,4 @@
-# 芽斗士：萤野狂潮 · v4.8.0-preview1 萤野临境（电脑版）
+# 芽斗士：萤野狂潮 · v4.9.0-preview1 萤野临境（电脑版）
 
 **《芽斗士：萤野狂潮》** 是一款原创的俯视角波次生存动作小游戏：单人、离线可玩。冒险模式约 18–24 分钟一局（波次坚持时间最长 90 秒）；守卫模式则是另一种 15 波、以布防和守种为核心的节奏。
 
@@ -7,6 +7,26 @@
 ![标题画面](screenshots/01-标题.png)
 
 > 玩法结构受俯视角波次生存类游戏（如《土豆兄弟》）启发；游戏名称、现为 **8 位芽斗士、32 把武器**、61 件奇物、5 幅世界、敌人、文案、数值、界面、美术与全部音频均为本作原创，**不包含参考游戏的素材、音频、美术或代码**。
+
+---
+
+## v4.9.0-preview1：3D 场景与怪物模型后续阶段
+
+- **世界缓存**：`view3d.syncWorld()` 不再因波次变化重建 worldGroup（旧：`builtWave !== run.wave` 每波 `makeWorld()`）；现在只按 biome/force 重建，同世界跨波保留 props 与实例化细节；地面 `CanvasTexture` 按 biome 缓存并标记 keep，避免每波新建贴图；跨波 smoke 实测 `builtWave` 保持 1，world children 16 不再重建。
+- **主题化地表环境细节（InstancedMesh）**：
+  - 草甸：草叶 + 萤光花；幽菌：小型发光菌伞 + 草茎；烬星：碎石 + 余烬光点；镜湖：芦苇 + 荷叶；云端：星草 + 晶屑。五种世界有 2 组实例化 scatter（实例数随 quality 档密度变化），确定性随机；避开所有碰撞掩体、无碰撞、无 2D 影响。
+  - 场景雾密度按世界区分（幽菌更浓、云端更通透）；保留原有半球光、方向光、氛围点云、动态弹幕/区域渲染。
+  - 3D 渲染基线实测：草甸 calls 33 / tris 7316；五世界均能 rebuild + render 无异常（calls 30–44，children 16–17，instanced 2）。
+- **怪物 ModelFactory**：
+  - 以缓存 geometry（`enemyGeoFor`：ico/cone/octa/dodeca/sphere/cap/cyl/torus/box/tetra）+ 共享 body material 为基础，按怪物种类组装身体、眼、腿、翅、花瓣/触须、菌盖、护盾、引信、角、星核等部件；共享几何/材质标记 keep，避免单只死亡误释放全局资源。
+  - 已覆盖全部 28 个怪物定义：crawler/burrow_maw 的多足与触角、moth/hopper 的扇翼、shell/spore_abbess 的菌盖、shaman/cinder_ram 等专属件、boss_crown/boss_final 冠翼与终局双角、4 个新域主（千伞/熔核角/双光环/星蛾翅+星核）均有独立轮廓部件。
+  - `syncEnemies` 程序化动画：身体呼吸/摇摆、足与触须波、翅膀扇动、冲锋前倾、护盾位置；受击闪白放大、封茧脉动；Crown/精英 aura；不会改变 2D AI/伤害/坐标。
+  - 精英词缀外显：甲化银甲、疾风风环、腐孢绿囊、唤群号角、雷引电环（2D 头顶词缀名仍在）。
+  - 单只普通怪 mesh 数量约 3–12、精英 16–17、Boss 9–13（以 `makeEnemy` 实测）；共享几何和材质后保持轻量。
+- **回归**：v4.9.0-preview1，`InstancedMesh` 可用；激活 3D 后 meadow 场景 2 组实例化 scatter 正常；28 个怪物逐一 `makeEnemy` 无异常；5 个精英词缀外显无异常；实时 3D 下 15 个新/旧怪 + Boss 模型更新无控制台异常；五世界均 rebuild + render 正常。
+- 手机版保持 v3.10.0（无 3D 层变化），两版 2D 规则一致；手机 README 的电脑版入口同步更新。
+
+> 说明：地表仍以单张共享 CanvasTexture 为底，本次新增的是主题化实例细节与缓存；未改成分块高程地形。掩体仍沿用原有低模造型。
 
 ---
 
