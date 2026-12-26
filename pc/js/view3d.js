@@ -368,16 +368,25 @@
         tex.userData = { keep: true };
         this.groundTexCache[biome] = tex;
       }
-      const groundGeo = new THREE.PlaneGeometry(W * S, H * S, 32, 18);
-      const gpos = groundGeo.attributes.position;
-      for (let i = 0; i < gpos.count; i++) {
-        const gx = gpos.getX(i), gy = gpos.getY(i);
-        gpos.setZ(i, (Math.sin(gx * .62 + gy * .41) + Math.sin(gx * .21 - gy * .93) * .6) * .018);
+      // v4.14：真正分块地表（6×3 chunks，共享材质/贴图，每块可单独做微起伏与裁剪 UV）。
+      const GCOLS = 6, GROWS = 3, totalW = W * S, totalH = H * S, chunkW = totalW / GCOLS, chunkH = totalH / GROWS;
+      const groundMat = new THREE.MeshBasicMaterial({ map: tex });
+      for (let gr = 0; gr < GROWS; gr++) for (let gc = 0; gc < GCOLS; gc++) {
+        const geo = new THREE.PlaneGeometry(chunkW, chunkH, 6, 4);
+        const gp = geo.attributes.position, uv = geo.attributes.uv;
+        for (let i = 0; i < gp.count; i++) {
+          const lx = gp.getX(i), ly = gp.getY(i);
+          const wx = -totalW / 2 + (gc + .5) * chunkW + lx, wz = totalH / 2 - (gr + .5) * chunkH + ly;
+          gp.setZ(i, (Math.sin(wx * .62 + wz * .41) + Math.sin(wx * .21 - wz * .93) * .6) * .018);
+          uv.setXY(i, (gc + (lx / chunkW + .5)) / GCOLS, (gr + (ly / chunkH + .5)) / GROWS);
+        }
+        gp.needsUpdate = true; uv.needsUpdate = true; geo.computeVertexNormals();
+        const chunk = new THREE.Mesh(geo, groundMat);
+        chunk.position.set(-totalW / 2 + (gc + .5) * chunkW, 0, totalH / 2 - (gr + .5) * chunkH);
+        chunk.rotation.x = -Math.PI / 2;
+        chunk.userData.chunk = [gc, gr];
+        this.worldGroup.add(chunk);
       }
-      gpos.needsUpdate = true; groundGeo.computeVertexNormals();
-      const ground = new THREE.Mesh(groundGeo, new THREE.MeshBasicMaterial({ map: tex }));
-      ground.rotation.x = -Math.PI / 2;
-      this.worldGroup.add(ground);
       this.addWorldScenery(biome, pal);
       // 边界微光
       const borderPts = [
@@ -707,6 +716,16 @@
           }
           if (refs.aura) refs.aura.rotation.z = now * .65;
           if (refs.shield) refs.shield.position.z = -e.r * S * (.82 + (e.ability === 'shield' ? .06 : 0));
+          // v4.14 第二遍动作：施法前摇仰身、眩晕摇晃、Boss 阶段光环呼吸；远处隐藏小部件做 LOD。
+          const castWind = e.castT > 0 ? Math.sin(Math.min(1, e.castT * 1.8) * Math.PI) : 0;
+          if (castWind > 0) { g.rotation.x = -castWind * .09; g.position.y += castWind * .025; }
+          else g.rotation.x = 0;
+          g.rotation.z = (e.stun || 0) > 0 ? Math.sin(now * 10 + e.uid) * .09 : 0;
+          if (refs.aura) refs.aura.material.opacity = .46 + .12 * Math.sin(now * 3 + e.uid) + (e.boss ? Math.min(.18, ((e.phase || 1) - 1) * .07) : 0);
+          const far = !e.boss && Math.hypot(e.x - p.x, e.y - p.y) > 640;
+          for (const w of refs.wings) w.mesh.visible = !far;
+          for (const l of refs.limbs) l.visible = !far || refs.limbs.length < 6;
+          if (refs.shield) refs.shield.visible = !far;
         }
         const shell = e.shellTime > 0 ? 1 + Math.sin(now * 9) * .02 : 1;
         const hit = 1 + Math.min(0.18, (e.hitFlash || 0) * 0.9);
@@ -907,6 +926,62 @@
         } else if (def.id === 'amber_cocoon') {
           this.weaponGroup.add(mesh(new THREE.SphereGeometry(.17, 9, 6), basicMat('#ffd67a', .85), .01, .05, -.38, 1, 1.15, 1.05));
           this.weaponGroup.add(mesh(new THREE.TorusGeometry(.18, .028, 5, 15), lamMat('#a96d37'), .01, .05, -.38, 1, 1, 1)).rotation.x = Math.PI / 2;
+        } else if (def.id === 'star_gun') {
+          this.weaponGroup.add(mesh(new THREE.OctahedronGeometry(.07, 0), basicMat('#fff0a3', .95), .01, .06, -.74, 1, 1, 1));
+        } else if (def.id === 'sling_shot') {
+          for (const sx of [-1, 1]) this.weaponGroup.add(mesh(new THREE.ConeGeometry(.035, .34, 5), lamMat('#d9aa6a'), .01 + sx * .11, .12, -.3, 1, 1, 1)).rotation.z = sx * .65;
+          this.weaponGroup.add(mesh(new THREE.TorusGeometry(.12, .02, 5, 12), lamMat('#b08050'), .01, .12, -.25, 1, 1, 1)).rotation.x = 1.1;
+        } else if (def.id === 'spore_spray') {
+          this.weaponGroup.add(mesh(new THREE.CylinderGeometry(.085, .11, .5, 8), lamMat('#8fcf7e'), .01, .06, -.3, 1, 1, 1)).rotation.x = Math.PI / 2;
+          for (let i = -1; i <= 1; i++) this.weaponGroup.add(mesh(new THREE.TorusGeometry(.115, .016, 4, 12), lamMat('#d3f6b0'), .01, .06 + i * .07, -.56, 1, 1, 1));
+        } else if (def.id === 'frost_needle') {
+          this.weaponGroup.add(mesh(new THREE.CylinderGeometry(.022, .03, 1.0, 5), lamMat('#aeeeff', '#9feaff'), .01, .06, -.3, 1, 1, 1)).rotation.x = Math.PI / 2;
+          this.weaponGroup.add(mesh(new THREE.ConeGeometry(.05, .26, 4), basicMat('#dffaff', .95), .01, .06, -.84, 1, 1, 1)).rotation.x = -Math.PI / 2;
+        } else if (def.id === 'seed_bomb') {
+          this.weaponGroup.add(mesh(new THREE.SphereGeometry(.16, 8, 6), lamMat('#d9905c', '#b55a3e'), .01, .07, -.15, 1, 1, 1));
+          this.weaponGroup.add(mesh(new THREE.ConeGeometry(.04, .2, 5), lamMat('#6fa85f'), .06, .24, -.15, 1, 1, 1)).rotation.z = -.4;
+        } else if (def.id === 'thorn_axe') {
+          this.weaponGroup.add(mesh(new THREE.CylinderGeometry(.03, .035, .92, 6), lamMat('#9a704a'), .01, .04, -.22, 1, 1, 1)).rotation.x = Math.PI / 2;
+          this.weaponGroup.add(mesh(new THREE.CylinderGeometry(.17, .24, .07, 5), lamMat('#a9e7a3', '#d1ffcc'), .02, .09, -.62, 1, 1, 1)).rotation.y = .5;
+        } else if (def.id === 'thorn_dagger') {
+          this.weaponGroup.add(mesh(new THREE.CylinderGeometry(.035, .045, .26, 5), lamMat('#704f3a'), .02, .03, -.08, 1, 1, 1)).rotation.x = Math.PI / 2;
+          this.weaponGroup.add(mesh(new THREE.ConeGeometry(.065, .5, 4), lamMat('#ffb5c8', '#ff8fa9'), .02, .03, -.42, 1, 1, 1)).rotation.x = -Math.PI / 2;
+        } else if (def.id === 'long_spear') {
+          this.weaponGroup.add(mesh(new THREE.CylinderGeometry(.022, .027, 1.2, 5), lamMat('#d9c39a'), .02, .04, -.28, 1, 1, 1)).rotation.x = Math.PI / 2;
+          this.weaponGroup.add(mesh(new THREE.ConeGeometry(.07, .28, 5), lamMat('#bff3bd', '#c7ffd3'), .02, .04, -.94, 1, 1, 1)).rotation.x = -Math.PI / 2;
+        } else if (def.id === 'leaf_blade') {
+          this.weaponGroup.add(mesh(new THREE.OctahedronGeometry(.22, 0), lamMat('#d7f4a0', '#a8db7a'), .01, .06, -.55, .8, .24, 1.35));
+        } else if (def.id === 'orbit_blades') {
+          for (const sx of [-1, 1]) this.weaponGroup.add(mesh(new THREE.TorusGeometry(.14, .018, 4, 12), lamMat('#c7ef8c', '#e4ffb4'), .01 + sx * .11, .15, -.25, 1, 1, 1));
+        } else if (def.id === 'flame_bell') {
+          this.weaponGroup.add(mesh(new THREE.ConeGeometry(.2, .34, 10), lamMat('#ffc468', '#ff8e58'), .01, .16, -.32, 1, 1, 1));
+          this.weaponGroup.add(mesh(new THREE.SphereGeometry(.065, 7, 5), basicMat('#ffe799', .95), .01, .08, -.32, 1, 1, 1));
+        } else if (def.id === 'spore_mortar') {
+          this.weaponGroup.add(mesh(new THREE.CylinderGeometry(.18, .12, .56, 9), lamMat('#9fae6a'), .01, .08, -.28, 1, 1, 1)).rotation.x = Math.PI / 2;
+          this.weaponGroup.add(mesh(new THREE.TorusGeometry(.18, .035, 5, 14), lamMat('#d7e98a'), .01, .08, -.55, 1, 1, 1));
+        } else if (def.id === 'void_orb') {
+          this.weaponGroup.add(mesh(new THREE.SphereGeometry(.15, 9, 6), lamMat('#8457d8', '#b58cff'), .01, .12, -.18, 1, 1, 1));
+          for (let i = 0; i < 2; i++) this.weaponGroup.add(mesh(new THREE.TorusGeometry(.21 + i * .04, .02, 4, 16), basicMat(i ? '#ffdf9f' : '#b99eff', .7), .01, .12, -.18, 1, 1, 1)).rotation.set(i ? 1.1 : .4, .5, 0);
+        } else if (def.id === 'snare_seed') {
+          this.weaponGroup.add(mesh(new THREE.SphereGeometry(.12, 8, 5), lamMat('#b7e78b', '#8dcc85'), .01, .08, -.2, 1, 1, 1));
+          for (const sx of [-1, 1]) this.weaponGroup.add(mesh(new THREE.ConeGeometry(.04, .32, 4), lamMat('#6da870'), .01 + sx * .1, .02, -.38, 1, 1, 1)).rotation.z = sx * .6;
+        } else if (def.id === 'star_scatter') {
+          for (let i = 0; i < 4; i++) this.weaponGroup.add(mesh(new THREE.CylinderGeometry(.042, .05, .7, 6), lamMat('#f59dbb', '#ffb8d2'), -.12 + i * .075, .06 + (i % 2) * .025, -.3, 1, 1, 1)).rotation.x = Math.PI / 2;
+        } else if (def.id === 'gale_whip') {
+          this.weaponGroup.add(mesh(new THREE.TorusGeometry(.25, .022, 4, 16), lamMat('#b2e69c'), .01, .12, -.3, 1, 1, 1)).rotation.y = 1.1;
+          this.weaponGroup.add(mesh(new THREE.ConeGeometry(.05, .26, 4), lamMat('#e4ffc8', '#b5e28d'), .01, .12, -.58, 1, 1, 1)).rotation.x = -Math.PI / 2;
+        } else if (def.id === 'amber_hive') {
+          this.weaponGroup.add(mesh(new THREE.DodecahedronGeometry(.15, 0), lamMat('#e6ad55', '#ffd386'), .01, .08, -.25, 1.05, 1.05, 1.05));
+          for (let i = 0; i < 3; i++) this.weaponGroup.add(mesh(new THREE.SphereGeometry(.035, 5, 4), basicMat('#ffe799', .9), -.1 + i * .085, .22, -.25, 1, 1, 1));
+        } else if (def.id === 'mycelium_mine') {
+          this.weaponGroup.add(mesh(new THREE.CylinderGeometry(.19, .19, .07, 10), lamMat('#b499e8', '#d9c1ff'), .01, .08, -.3, 1, 1, 1));
+          for (let i = 0; i < 6; i++) { const a = i * TAU / 6; this.weaponGroup.add(mesh(new THREE.ConeGeometry(.03, .13, 4), lamMat('#d5ffbb'), .01 + Math.cos(a) * .18, .08 + Math.sin(a) * .18, -.3, 1, 1, 1)); }
+        } else if (def.id === 'tumble_seed') {
+          this.weaponGroup.add(mesh(new THREE.SphereGeometry(.15, 8, 6), lamMat('#c5df67', '#9fbb4f'), .01, .08, -.2, 1, 1, 1));
+          for (let i = 0; i < 3; i++) this.weaponGroup.add(mesh(new THREE.ConeGeometry(.045, .19, 4), lamMat('#d9ff98'), -.1 + i * .1, .2, -.22, 1, 1, 1)).rotation.z = (i - 1) * .42;
+        } else if (def.id === 'echo_shell') {
+          this.weaponGroup.add(mesh(new THREE.SphereGeometry(.16, 9, 6), lamMat('#8fe4df', '#b2fff2'), .01, .08, -.25, 1, 1, .8));
+          for (let i = 0; i < 2; i++) this.weaponGroup.add(mesh(new THREE.TorusGeometry(.17 + i * .04, .02, 4, 14), basicMat('#ffefb0', .7), .01, .1, -.36 - i * .04, 1, 1, 1)).rotation.x = .4;
         }
         // v4.4：同类型武器不再共用同一外形——按武器 id 给每把武器加专属的瞄具 / 刃饰 / 光环纹。
         const sig = [...def.id].reduce((a, c) => a + (c.charCodeAt(0) || 0), 0);
@@ -930,6 +1005,10 @@
         armR.rotation.z = 0.42; armR.rotation.x = 1.1; this.weaponGroup.add(armR);
         this.weaponGroup.add(mesh(new THREE.SphereGeometry(0.085, 7, 5), handMat, -0.075, -0.08, 0.07, 1.15, 0.85, 1));
         this.weaponGroup.add(mesh(new THREE.SphereGeometry(0.07, 7, 5), handMat, 0.1, -0.09, 0.03, 1.1, 0.8, 1));
+        // v4.14：握持手的拇指/指节与袖口亮扣，随武器后坐和挥击一起运动。
+        this.weaponGroup.add(mesh(new THREE.SphereGeometry(.034, 6, 4), handMat, -.14, -.035, .03, 1.2, .85, 1));
+        this.weaponGroup.add(mesh(new THREE.SphereGeometry(.03, 6, 4), handMat, .145, -.045, -.01, 1.15, .82, 1));
+        for (let fi = 0; fi < 3; fi++) this.weaponGroup.add(mesh(new THREE.SphereGeometry(.019, 5, 4), handMat, -.075 + fi * .036, -.17, .1, 1, 1.25, 1));
         this.weaponGroup.add(mesh(new THREE.SphereGeometry(0.025, 5, 4), basicMat(palette.accent || '#ffd36a', 0.95), -0.2, -0.12, 0.1));
         this._weaponMuzzle = mesh(new THREE.SphereGeometry(1, 6, 4), basicMat('#fff3b8', .95), 0.01, 0.06, def.type === 'melee' ? -0.83 : -0.9, 1, 1, 1);
         this._weaponMuzzleBase = def.type === 'melee' ? .065 : .045;
