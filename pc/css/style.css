@@ -1426,3 +1426,9 @@ kbd {
 .levelup-reroll-row .btn { height: 42px; min-width: 196px; font-size: 15px; font-weight: 800; color: #ffe2a0; border-color: rgba(255,225,154,.34); background: rgba(255,222,150,.07); }
 .levelup-reroll-row .btn:disabled { opacity: .38; cursor: not-allowed; }
 .levelup-reroll-row span { font-size: 11px; color: #84ad9f; }
+
+/* v4.15 无尽试炼 / 本地双人入口 */
+.v-home-modes { display: flex; gap: 8px; }
+.v-home-modes button { flex: 1 1 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 12px; border-radius: 12px; border: 1px solid rgba(163,229,198,.15); background: rgba(255,255,255,.035); color: #dcf7e7; font: inherit; font-weight: 800; font-size: 13px; text-align: left; cursor: pointer; }
+.v-home-modes button:hover { border-color: rgba(255,225,154,.45); background: rgba(255,225,154,.08); }
+.v-home-modes small { font-size: 9px; font-weight: 500; opacity: .62; }

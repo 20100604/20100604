@@ -448,10 +448,12 @@
       const w = B.WEAPON_BY_ID[ch.weapon];
       const d = B.DIFF_BY_ID[this.selectedDiff] || B.DIFFICULTIES[0];
       const guard = this.selectedMode === 'guard';
+      const endless = this.selectedMode === 'endless';
+      const coop = this.selectedMode === 'coop';
       const m = guard ? B.BIOMES[B.GUARD.mapId] : (B.BIOMES[this.selectedMap] || B.BIOMES.meadow);
       this.ui.screenSetup.classList.toggle('mode-guard', guard);
-      this.ui.setupKicker.textContent = guard ? '三垣守卫 · 整备准备' : '准备出发';
-      this.ui.btnEmbarkLabel.textContent = guard ? '进入守卫整备' : '踏入萤野';
+      this.ui.setupKicker.textContent = guard ? '三垣守卫 · 整备准备' : (endless ? '无尽试炼 · 无限波次' : (coop ? '本地双人 · 同屏合作' : '准备出发'));
+      this.ui.btnEmbarkLabel.textContent = guard ? '进入守卫整备' : (endless ? '踏入无尽试炼' : (coop ? '与芽灵一起出发' : '踏入萤野'));
       this.ui.setupPickedName.textContent = ch.name;
       this.ui.setupPickedWeapon.textContent = `${w.name} · ${w.tag}`;
       this.ui.setupPickedDiff.textContent = d.name;
@@ -459,7 +461,7 @@
       this.ui.diffDesc.textContent = d.desc;
       this.ui.mapDesc.textContent = guard
         ? '守住灵种与三道防线十五波。拾取灵晶，在整备中升级防线、修复或建造防护塔；战斗中只能依靠已有防线与塔。'
-        : `${m.desc} ${m.modsText}。`;
+        : `${m.desc} ${m.modsText}。${endless ? '无尽试炼：没有终点波次，20波后每5波循环域主、每10波终焉首领，越深敌人越强。' : ''}${coop ? '本地双人：P1 用 WASD/空格/F；P2 用方向键控制芽灵走位，芽灵会自动协助攻击。合作模式使用 2D 俯视。' : ''}`;
       this.game.homeHeroId = ch.id;
       this.renderCharacterShowcase();
     }
@@ -499,7 +501,7 @@
     toggleView3D() {
       if (!this.view3d) { this.showToast('当前环境不支持 3D 第一人称，继续使用 2D 俯视。', 'info'); return; }
       const st = this.game.state, run = this.game.run;
-      if (!run || run.mode === 'guard') { this.showToast('3D 第一人称首期只开放冒险模式，三垣守卫仍使用 2D。', 'info'); return; }
+      if (!run || run.mode === 'guard' || run.mode === 'coop') { this.showToast('3D 第一人称开放于冒险与无尽单人模式；三垣守卫和本地双人芽灵使用 2D。', 'info'); return; }
       if (st !== 'wave' && st !== 'paused') { this.showToast('请在冒险战斗中或暂停时按 V 切换 3D 第一人称。', 'info'); return; }
       if (this.view3d.active) {
         this.view3d.deactivate();
@@ -508,7 +510,7 @@
         const ok = this.view3d.activate();
         if (ok) {
           if (st === 'wave') this.view3d.lockPointer();
-          this.showToast('3D 第一人称 · 萤光视线：把鼠标移向想看的正前方，线指向哪里就看向哪里；Esc 暂停，V 回 2D。', 'info');
+          this.showToast('3D 第一人称 · 萤光视线转头；1–6/滚轮选武器，按住左键主动攻击准星附近敌人；Esc 暂停，V 回 2D。', 'info');
         }
       }
       this.updateViewUI();
@@ -560,7 +562,7 @@
     /* ---------------- 导航 ---------------- */
     openSetup(from, mode) {
       this.setupFrom = from || 'home';
-      this.selectedMode = mode === 'guard' ? 'guard' : 'adventure';
+      this.selectedMode = mode === 'guard' ? 'guard' : (mode === 'endless' ? 'endless' : (mode === 'coop' ? 'coop' : 'adventure'));
       this.setupOpen = true;
       this.ui.screenHome.classList.remove('active');
       this.ui.screenEnd.classList.remove('active');
@@ -587,6 +589,8 @@
       B.audio.sfx('click');
       this.setupOpen = false;
       if (this.selectedMode === 'guard') this.game.startRun(this.selectedChar, this.selectedDiff, B.GUARD.mapId, 'guard');
+      else if (this.selectedMode === 'endless') this.game.startRun(this.selectedChar, this.selectedDiff, this.selectedMap, 'endless');
+      else if (this.selectedMode === 'coop') this.game.startRun(this.selectedChar, this.selectedDiff, this.selectedMap, 'coop');
       else this.game.startRun(this.selectedChar, this.selectedDiff, this.selectedMap);
     }
 
@@ -970,6 +974,8 @@
       const u = this.ui;
       u.btnStart.addEventListener('click', () => this.openSetup('home'));
       u.btnGuard.addEventListener('click', () => this.openSetup('home', 'guard'));
+      const be = document.getElementById('btn-endless'); if (be) be.addEventListener('click', () => this.openSetup('home', 'endless'));
+      const bc = document.getElementById('btn-coop'); if (bc) bc.addEventListener('click', () => this.openSetup('home', 'coop'));
       u.btnGuide.addEventListener('click', () => this.openGuide());
       const skillBtn = document.getElementById('btn-hud-skill');
       if (skillBtn) skillBtn.addEventListener('click', () => this.game.castCharacterSkill());
@@ -1279,7 +1285,7 @@
       const wave = `第 ${run.wave} 波`;
       if (c.wave !== wave) { c.wave = wave; this.ui.hudWave.textContent = wave; }
       const guard = run.mode === 'guard';
-      const waveTotal = String(guard ? B.GUARD.totalWaves : B.TOTAL_WAVES);
+      const waveTotal = run.mode === 'endless' ? '∞' : String(guard ? B.GUARD.totalWaves : B.TOTAL_WAVES);
       if (c.waveTotal !== waveTotal) { c.waveTotal = waveTotal; this.ui.hudWaveTotal.textContent = waveTotal; }
       if (guard && run.guard) {
         this.ui.hudCrystals.classList.remove('hidden');

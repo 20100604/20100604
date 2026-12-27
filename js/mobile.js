@@ -571,6 +571,7 @@
       const app = this.app, game = this.game, run = game.run;
       if (act === 'start') { app.openSetup('home'); this.render(); return; }
       if (act === 'guard') { app.openSetup('home', 'guard'); this.render(); return; }
+      if (act === 'endless') { app.openSetup('home', 'endless'); this.render(); return; }
       if (act === 'back') { app.backFromSetup(); this.render(); return; }
       if (act === 'guide') { this.openGuide(); return; }
       if (act === 'skill') { if (game.castCharacterSkill()) this.updateHud(game, true); return; }
@@ -645,6 +646,7 @@
         <div class="m-home-actions">
           <button class="m-btn primary m-big m-home-start" data-mact="start"><span>开始冒险</span><small>选择芽斗士 · 踏入萤野 · 20 波</small></button>
           <button class="m-btn m-big m-home-guard" data-mact="guard"><span>守卫灵种</span><small>三垣守卫 · 15 波攻城战</small></button>
+          <button class="m-btn m-big m-home-endless" data-mact="endless"><span>∞ 无尽试炼</span><small>无限波次 · 每 5 波循环首领</small></button>
           <div class="m-home-links"><button class="m-pill" data-mact="guide">玩法指南</button><button class="m-pill" data-mact="fullscreen">${this.isFullscreen() ? '退出全屏' : '全屏模式'}</button><button class="m-pill" data-mact="orientationToggle">方向：${this.orientationPref() === 'portrait' ? '竖屏' : '横屏'}</button>${install}</div>
         </div>
         <div class="m-home-foot">自动瞄准自动攻击 · 双手只需移动与灵闪 · 离线可玩</div>
@@ -652,14 +654,14 @@
     }
 
     htmlSetup() {
-      const app = this.app, guard = app.selectedMode === 'guard';
+      const app = this.app, guard = app.selectedMode === 'guard', endless = app.selectedMode === 'endless';
       const ch = B.CHAR_BY_ID[app.selectedChar] || B.CHARACTERS[0];
       const diff = B.DIFF_BY_ID[app.selectedDiff] || B.DIFFICULTIES[0];
       const map = guard ? B.BIOMES[B.GUARD.mapId] : (B.BIOMES[app.selectedMap] || B.BIOMES.meadow);
       const chars = B.CHARACTERS.map(c => `<button class="m-pick m-char ${c.id === ch.id ? 'on' : ''}" type="button" data-mact="char" data-id="${c.id}"><span class="m-char-art">${B.avatarSvg(c)}</span><span class="m-char-info"><b>${esc(c.name)}<em>${esc(c.title || c.badge || '')}</em></b><span class="m-char-stats">${statsHtml(c.stats)}</span></span></button>`).join('');
       const diffs = B.DIFFICULTIES.map(d => `<button class="m-pick ${d.id === diff.id ? 'on' : ''}" type="button" data-mact="diff" data-id="${d.id}"><b>${esc(d.name)}</b><small>${esc(d.tag || '')}</small></button>`).join('');
       const maps = guard ? '' : `<section class="m-setup-group"><label>世界</label><div class="m-pick-row">${B.MAP_IDS.map(id => { const b = B.BIOMES[id]; return `<button class="m-pick m-map-pick ${id === app.selectedMap ? 'on' : ''}" type="button" data-mact="map" data-id="${id}" style="--mt:${b.top};--mb:${b.bottom};--ml:${b.line};--mg:${b.glow}"><span class="m-map-thumb"><i></i></span><b>${esc(b.name)}</b><small>${esc((b.subtitle || '').split(' · ')[0])}</small></button>`; }).join('')}</div></section>`;
-      const hint = guard ? '守卫整备：进入后先布置防线与防护塔，再迎击敌潮。' : `${ch.style || ''} ${diff.desc || ''}`;
+      const hint = guard ? '守卫整备：进入后先布置防线与防护塔，再迎击敌潮。' : `${ch.style || ''} ${diff.desc || ''}${endless ? ' 无尽试炼：没有终点波次，20波后每5波循环域主、每10波终焉首领。' : ''}`;
       const chWeapon = B.WEAPON_BY_ID[ch.weapon], chSchool = chWeapon && B.WEAPON_SCHOOLS[chWeapon.school];
       const chStage = `<div class="m-char-stage" style="--ca:${ch.palette.accent};--cb:${ch.palette.body}">
         <div class="m-cs-hero"><div class="m-cs-art">${B.avatarSvg(ch)}</div><div><span class="m-kicker">芽斗士档案 · ${esc(ch.title || '')}</span><h3>${esc(ch.name)}</h3><p>${esc(ch.blurb || ch.style || '')}</p><div class="m-cs-stats"><span class="m-pos">基础生命 ${B.BASE_HP_DISPLAY}.0</span>${statsHtml(ch.stats)}</div></div></div>
@@ -668,7 +670,7 @@
         <div class="m-cs-weapon"><span>${chWeapon ? B.WEAPON_ICONS[chWeapon.id] || '' : ''}</span><div><i>初始武器</i><b>${esc(chWeapon ? chWeapon.name : '')}</b><small>${esc(chWeapon ? chWeapon.tag : '')}${chSchool ? ' · ' + chSchool.glyph + chSchool.name + '流派' : ''}</small></div></div>
       </div>`;
       return `<section class="m-page m-setup">
-        <header class="m-bar"><button class="m-back" type="button" data-mact="back">‹ 返回</button><div><span class="m-kicker">${guard ? '三垣守卫 · 整备准备' : '准备出发'}</span><b>${guard ? '守卫灵种' : '踏入萤野'}</b></div><span class="m-note">${guard ? (this.orientationPref() === 'portrait' ? '竖屏触控' : '横屏触控') : '20 波 · 最长 90 秒'}</span></header>
+        <header class="m-bar"><button class="m-back" type="button" data-mact="back">‹ 返回</button><div><span class="m-kicker">${guard ? '三垣守卫 · 整备准备' : (endless ? '无尽试炼 · 无限波次' : '准备出发')}</span><b>${guard ? '守卫灵种' : (endless ? '踏入无尽试炼' : '踏入萤野')}</b></div><span class="m-note">${guard ? (this.orientationPref() === 'portrait' ? '竖屏触控' : '横屏触控') : (endless ? '∞ 波次 · 循环首领' : '20 波 · 最长 90 秒')}</span></header>
         <div class="m-setup-body">
           <section class="m-setup-group"><label>芽斗士</label><div class="m-pick-row">${chars}</div></section>
           <div class="m-setup-two">
@@ -678,7 +680,7 @@
           ${chStage}
           <p class="m-hint">${esc(hint)}</p>
         </div>
-        <footer class="m-foot"><span class="m-selection"><b>${esc(ch.name)}</b> · ${esc(diff.name)} · ${esc(map.name)}</span><button class="m-btn primary" type="button" data-mact="embark">${guard ? '进入守卫整备' : '踏入萤野'} <i>→</i></button></footer>
+        <footer class="m-foot"><span class="m-selection"><b>${esc(ch.name)}</b> · ${esc(diff.name)} · ${esc(map.name)}</span><button class="m-btn primary" type="button" data-mact="embark">${guard ? '进入守卫整备' : (endless ? '踏入无尽试炼' : '踏入萤野')} <i>→</i></button></footer>
       </section>`;
     }
 
@@ -850,7 +852,7 @@
       const guard = run.mode === 'guard' && run.guard;
       $('mh-crystal').classList.toggle('hidden', !guard);
       if (guard) $('mh-crystal').textContent = `◆ ${run.guard.crystals}`;
-      const total = guard ? B.GUARD.totalWaves : B.TOTAL_WAVES;
+      const total = run.mode === 'endless' ? '∞' : (guard ? B.GUARD.totalWaves : B.TOTAL_WAVES);
       $('mh-wave').textContent = `第 ${run.wave} / ${total} 波`;
       let timer = '', prog = 0, hazard = '';
       if (guard) {

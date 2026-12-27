@@ -548,7 +548,7 @@
     /* ---------------- 导航 ---------------- */
     openSetup(from, mode) {
       this.setupFrom = from || 'home';
-      this.selectedMode = mode === 'guard' ? 'guard' : 'adventure';
+      this.selectedMode = mode === 'guard' ? 'guard' : (mode === 'endless' ? 'endless' : 'adventure');
       this.setupOpen = true;
       this.ui.screenHome.classList.remove('active');
       this.ui.screenEnd.classList.remove('active');
@@ -575,6 +575,7 @@
       B.audio.sfx('click');
       this.setupOpen = false;
       if (this.selectedMode === 'guard') this.game.startRun(this.selectedChar, this.selectedDiff, B.GUARD.mapId, 'guard');
+      else if (this.selectedMode === 'endless') this.game.startRun(this.selectedChar, this.selectedDiff, this.selectedMap, 'endless');
       else this.game.startRun(this.selectedChar, this.selectedDiff, this.selectedMap);
     }
 

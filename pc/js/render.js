@@ -873,6 +873,7 @@
           this.drawPlayerAndWeapons(g, wt);
         }
       }
+      if (run.ally) this.drawAlly(g, wt);
       if (heroHidden) this.drawHeroOcclusionHint(g, run.player, run.character.palette, wt);
       this.drawSummons(g, wt);
       this.drawV4Links(g, wt);
@@ -1468,6 +1469,23 @@
       if (tw.disabled > 0) {
         g.strokeStyle = 'rgba(213,155,255,.8)'; g.lineWidth = 2.2; g.setLineDash([4, 5]); circle(g, 0, -4, 27); g.stroke(); g.setLineDash([]);
       }
+      g.restore();
+    },
+
+    drawAlly(g, wt) {
+      const run = this.run, a = run.ally, ch = run.character;
+      if (!a) return;
+      const moving = Math.hypot(a.vx, a.vy) > 16;
+      const bob = moving ? Math.sin(a.walkT * TAU * 3.2) * 1.6 : Math.sin(this.time * 2.1 + 1.3) * .8;
+      g.save();
+      g.globalAlpha = .92;
+      g.strokeStyle = 'rgba(255,225,154,.32)'; g.lineWidth = 2;
+      g.beginPath(); g.arc(a.x, a.y + 8, 24 + Math.sin(this.time * 2.5) * 2, 0, TAU); g.stroke();
+      this.drawHeroSprite(g, ch, a.x, a.y + bob, .92, { gx: Math.cos(a.aimTime > 0 ? a.aimAngle : a.facing), gy: Math.sin(a.aimTime > 0 ? a.aimAngle : a.facing), time: this.time });
+      g.globalCompositeOperation = 'source-over'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = '900 12px "Microsoft YaHei", sans-serif'; g.fillStyle = 'rgba(5,22,21,.85)';
+      g.beginPath(); g.roundRect ? g.roundRect(a.x - 20, a.y - 42, 40, 20, 8) : g.rect(a.x - 20, a.y - 42, 40, 20); g.fill();
+      g.fillStyle = '#ffe29a'; g.fillText('P2', a.x, a.y - 32);
       g.restore();
     },
 

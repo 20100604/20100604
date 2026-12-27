@@ -15,6 +15,23 @@
   const VIEW_KEY = 'budbound-pc-view-settings-v1';
   const VIEW_DEFAULTS = { fov: 78, sensitivity: 1, invertY: false, bob: true, shake: 1, quality: 'high', crosshair: 'ring', crosshairColor: 'mint', lookMode: 'line', smoothing: true, lookVersion: 2, lineLength: 'medium', showLookLine: true };
 
+  /* v4.15 第一人称攻击动作库：10 类动作 × 6 种节奏/幅度 = 60 个命名动作，按武器 id + 品级自动选取。 */
+  const ATTACK_LIBRARY = [];
+  const ATTACK_KINDS = [
+    ['slash', '斩叶'], ['chop', '落锤'], ['thrust', '穿叶刺'], ['spin', '旋叶轮'], ['shot', '星弹击'],
+    ['burst', '三连萤火'], ['cast', '灵光吟唱'], ['swing', '缠藤鞭'], ['ring', '铜钲回响'], ['lob', '抛种抛物线']
+  ];
+  const ATTACK_STEPS = ['初式', '轻式', '连式', '蓄式', '回式', '终式'];
+  for (const [kind, name] of ATTACK_KINDS) for (let i = 0; i < 6; i++) {
+    ATTACK_LIBRARY.push({ id: kind + '_' + (i + 1), name: name + '·' + ATTACK_STEPS[i], kind,
+      amp: 0.72 + i * 0.1, twist: 0.25 + (i % 3) * 0.1, lift: 0.02 + i * 0.009, dur: 0.16 + i * 0.032 });
+  }
+  function attackActionFor(def, w) {
+    const sig = [...def.id].reduce((a, c) => a + (c.charCodeAt(0) || 0), 0);
+    return ATTACK_LIBRARY[(sig * 7 + (w.tier || 0) * 11 + (w.attackSeq || 0)) % ATTACK_LIBRARY.length];
+  }
+  B.VIEW_ATTACK_ACTIONS = ATTACK_LIBRARY;
+
   function makeGlowTexture() {
     const c = document.createElement('canvas'); c.width = c.height = 64;
     const g = c.getContext('2d');
@@ -175,7 +192,8 @@
         this.targetPitch = clamp(this.targetPitch - (ev.movementY || 0) * sens * (this.settings.invertY ? -1 : 1), -1.4, 1.4);
       });
       this.canvas.addEventListener('mousedown', ev => { if (ev.button === 2 && this.active && this.effectiveLookMode() === 'drag') { this.rightDown = true; ev.preventDefault(); } });
-      window.addEventListener('mouseup', ev => { if (ev.button === 2) this.rightDown = false; });
+      this.canvas.addEventListener('mousedown', ev => { if (ev.button === 0 && this.active && this.game.state === 'wave') { this.manualFireHeld = true; ev.preventDefault(); } });
+      window.addEventListener('mouseup', ev => { if (ev.button === 2) this.rightDown = false; if (ev.button === 0) this.manualFireHeld = false; });
       this.canvas.addEventListener('contextmenu', ev => { if (this.active && this.effectiveLookMode() === 'drag') ev.preventDefault(); });
       document.addEventListener('mouseleave', () => { this.lookInside = false; });
       document.addEventListener('mouseenter', () => { if (this.active) this.lookInside = true; });
@@ -186,19 +204,23 @@
         if (!this.active) return;
         if (ev.code === 'KeyQ') this.keys.q = true;
         if (ev.code === 'KeyE') this.keys.e = true;
+        if (this.game.state === 'wave' && /^Digit[1-6]$/.test(ev.code)) {
+          const idx = Number(ev.code.slice(5)) - 1, inv = this.game.run && this.game.run.inventory;
+          if (inv && idx >= 0 && idx < inv.length) { this.game.run.selectedWeapon = idx; ev.preventDefault(); }
+        }
       });
       window.addEventListener('keyup', ev => {
         if (ev.code === 'KeyQ') this.keys.q = false;
         if (ev.code === 'KeyE') this.keys.e = false;
       });
       window.addEventListener('blur', () => {
-        this.keys.q = false; this.keys.e = false; this.rightDown = false;
+        this.keys.q = false; this.keys.e = false; this.rightDown = false; this.manualFireHeld = false;
         if (this.active && this.game.state === 'wave') { if (this.game.pause) this.game.pause(); }
         this.releasePointer();
       });
       document.addEventListener('visibilitychange', () => {
         if (document.hidden) {
-          this.keys.q = false; this.keys.e = false; this.rightDown = false;
+          this.keys.q = false; this.keys.e = false; this.rightDown = false; this.manualFireHeld = false;
           if (this.active && this.game.state === 'wave') { if (this.game.pause) this.game.pause(); }
           this.releasePointer();
         }
@@ -206,6 +228,13 @@
       this.canvas.addEventListener('webglcontextlost', ev => {
         ev.preventDefault(); this.failed = true; this._contextLost = true;
       });
+      this.canvas.addEventListener('wheel', ev => {
+        if (!this.active || this.game.state !== 'wave') return;
+        const run = this.game.run, inv = run && run.inventory;
+        if (!inv || inv.length < 2) return;
+        ev.preventDefault();
+        run.selectedWeapon = ((run.selectedWeapon || 0) + (ev.deltaY > 0 ? 1 : inv.length - 1)) % inv.length;
+      }, { passive: false });
     }
 
     lockPointer() {
@@ -227,12 +256,14 @@
       if (this.failed) { this.notify('3D 画面当前不可用，请继续使用 2D 俯视。'); return false; }
       if (!this.available()) { this.notify('当前环境不支持 WebGL，继续使用 2D 俯视。'); return false; }
       const run = this.game.run;
-      if (!run || run.mode === 'guard') { this.notify('3D 第一人称首期只开放冒险模式，三垣守卫仍使用 2D。'); return false; }
+      if (!run || run.mode === 'guard' || run.mode === 'coop') { this.notify('3D 第一人称开放于冒险与无尽单人模式；三垣守卫和本地双人芽灵使用 2D。'); return false; }
       try { this.ensure(); this.syncWorld(true); } catch (err) { console.warn('[view3d] init failed', err); this.failed = true; this.notify('3D 初始化失败，继续使用 2D 俯视。'); return false; }
       this.active = true;
       this.yaw = 0; this.pitch = -0.04; this.targetYaw = 0; this.targetPitch = -0.04;
       this.fallbackFromPointer = false; this.pointerNX = 0; this.pointerNY = 0; this.rightDown = false; this._lastRenderAt = 0;
       this.lookX = 0; this.lookY = 0; this.lookInside = true;
+      this.manualFireHeld = false;
+      if (run.inventory && run.inventory.length) run.selectedWeapon = Math.max(0, Math.min(run.inventory.length - 1, run.selectedWeapon || 0));
       this.enterYaw(); this.targetYaw = this.yaw; this.targetPitch = this.pitch;
       this._modeHintUntil = performance.now() / 1000 + 5.4;
       this.canvas.classList.remove('hidden'); this.overlay.classList.remove('hidden');
@@ -245,6 +276,7 @@
       if (this.overlay) this.overlay.classList.add('hidden');
       if (this.ui.canvas) this.ui.canvas.classList.remove('hidden');
       this.rightDown = false;
+      this.manualFireHeld = false;
       if (this.octx) this.octx.clearRect(0, 0, W, H);
     }
     enterYaw() {
@@ -675,6 +707,11 @@
         for (let i = -1; i <= 1; i++) add('n_cone', i * R * .34, R * (boss ? 2.35 : 1.78), 0, R * .14, R * (boss ? .55 : .38), R * .14, crownMat);
         refs.aura = add('n_torus', 0, R * .08, 0, R * 1.45, R * 1.45, R * 1.45, basicMat('#ffd56e', .58), Math.PI / 2, 0, 0);
       }
+      // v4.15 第三遍外显：脚下接触影 + 随呼吸明灭的胸核，精英/首领更醒目。
+      const shadow = add('n_sphere', 0, .006, 0, R * 1.38, .006, R * 1.08, basicMat('#010b0a', .34));
+      refs.shadow = shadow;
+      const core = add('n_sphere', 0, bodyY + R * .07, -R * .78, R * (boss ? .27 : .16), R * (boss ? .27 : .16), R * .14, basicMat(boss ? '#fff0a8' : '#ffefbd', .9));
+      refs.core = core;
       // 精英词缀外显：甲化=银甲片 / 疾风=风环 / 腐孢=绿囊 / 唤群=号角 / 雷引=电环
       if (e.elite && e.affix) {
         const af = B.ELITE_AFFIXES && B.ELITE_AFFIXES[e.affix];
@@ -723,6 +760,8 @@
           g.rotation.z = (e.stun || 0) > 0 ? Math.sin(now * 10 + e.uid) * .09 : 0;
           if (refs.aura) refs.aura.material.opacity = .46 + .12 * Math.sin(now * 3 + e.uid) + (e.boss ? Math.min(.18, ((e.phase || 1) - 1) * .07) : 0);
           const far = !e.boss && Math.hypot(e.x - p.x, e.y - p.y) > 640;
+          if (refs.core) { refs.core.material.opacity = .56 + .32 * Math.sin(now * 4.4 + e.uid * 1.7); refs.core.visible = !far || e.elite || e.boss; }
+          if (refs.shadow) { const R = e.r * S; refs.shadow.scale.set(R * (1.3 + .04 * Math.sin(now * 2 + e.uid)), .006, R * 1.03); }
           for (const w of refs.wings) w.mesh.visible = !far;
           for (const l of refs.limbs) l.visible = !far || refs.limbs.length < 6;
           if (refs.shield) refs.shield.visible = !far;
@@ -871,7 +910,8 @@
     syncWeaponModel(now) {
       const run = this.game.run, inv = run && run.inventory;
       if (!inv || !inv.length) { this.weaponGroup.visible = false; return; }
-      const w = inv[0], def = B.WEAPON_BY_ID[w.id];
+      const sel = Math.max(0, Math.min(inv.length - 1, run.selectedWeapon || 0));
+      const w = inv[sel] || inv[0], def = B.WEAPON_BY_ID[w.id];
       if (!def) { this.weaponGroup.visible = false; return; }
       const key = def.id + ':' + (run.character.palette.body || '');
       if (this._viewWeapon !== key) {
@@ -1013,6 +1053,7 @@
         this._weaponMuzzle = mesh(new THREE.SphereGeometry(1, 6, 4), basicMat('#fff3b8', .95), 0.01, 0.06, def.type === 'melee' ? -0.83 : -0.9, 1, 1, 1);
         this._weaponMuzzleBase = def.type === 'melee' ? .065 : .045;
         this._weaponRigDef = def;
+        this._weaponAction = attackActionFor(def, w);
         this.weaponGroup.add(this._weaponMuzzle);
       }
       this.weaponGroup.visible = this.game.state === 'wave';
@@ -1028,6 +1069,21 @@
       if (wt === 'melee') { rx = -flash * .38; ry = flash * .28; rz += flash * .18; oy += flash * .04; oz -= flash * .05; }
       else if (wt === 'aura' || wt === 'orbit') { oy += Math.sin(now * 2.4) * .016; rz += Math.sin(now * 1.4) * .025; }
       else { rx = -flash * .065; oz -= flash * .07; ox -= flash * .012; oy -= flash * .015; }
+      // 动作库驱动每一步：不同武器/品级轮换斩、劈、刺、旋、射击、法杖、抛种等 60 种幅度与节奏。
+      const act = this._weaponRigDef ? attackActionFor(this._weaponRigDef, w) : this._weaponAction;
+      if (act && flash > 0.001) {
+        const e = Math.sin(Math.min(1, flash) * Math.PI) * act.amp;
+        if (act.kind === 'slash') { rz += e * .52 * act.twist; rx += e * .16; ox -= e * .04; }
+        else if (act.kind === 'chop') { rx -= e * .52; oy -= e * .055 * act.amp; }
+        else if (act.kind === 'thrust') { oz -= e * .28; ox += e * .06; }
+        else if (act.kind === 'spin') { rz += flash * TAU * (0.35 + act.twist * .5); }
+        else if (act.kind === 'shot') { oz -= e * .09; rx -= e * .12; ox -= e * .025; }
+        else if (act.kind === 'burst') { rz += Math.sin(flash * Math.PI * 10) * .055 * e; oy -= e * .04; }
+        else if (act.kind === 'cast') { oy += e * .16 * act.amp; rz += Math.sin(flash * Math.PI * 2) * .22; }
+        else if (act.kind === 'swing') { rz += e * .7 * act.amp; ry += e * .35; }
+        else if (act.kind === 'ring') { rz += e * .55 * act.twist; oy += e * .08; }
+        else if (act.kind === 'lob') { oy += e * .2 * act.amp; rx -= e * .26; }
+      }
       this.weaponGroup.position.set(0.47 - flash * 0.012 + ox, -0.4 + bob - flash * 0.015 + oy, -1.08 + oz);
       this.weaponGroup.rotation.set(rx, ry, rz);
       if (this._weaponMuzzle) {
@@ -1132,6 +1188,29 @@
           g.fillStyle = f.color || '#f2fff5'; g.fillText(f.text, x, y);
         }
         g.globalAlpha = 1;
+      }
+      // v4.15 第一人称主动武器栏：1–6 / 滚轮选武器，按住左键朝准星方向攻击。
+      if (this.game.state === 'wave' && this.game.run) {
+        const run = this.game.run, inv = run.inventory || [], sel = Math.max(0, Math.min(inv.length - 1, run.selectedWeapon || 0));
+        const boxW = 430, boxH = 62 + inv.length * 27, bx = 26, by = H - 48 - boxH;
+        g.save();
+        g.fillStyle = 'rgba(4,20,20,.78)'; g.strokeStyle = 'rgba(180,239,214,.24)'; g.lineWidth = 1.4;
+        g.beginPath(); g.roundRect ? g.roundRect(bx, by, boxW, boxH, 14) : g.rect(bx, by, boxW, boxH); g.fill(); g.stroke();
+        g.textAlign = 'left'; g.textBaseline = 'middle';
+        g.font = '800 15px "Microsoft YaHei", sans-serif'; g.fillStyle = '#e9fff2';
+        g.fillText('第一人称 · 主动攻击', bx + 16, by + 23);
+        g.font = '600 13px "Microsoft YaHei", sans-serif'; g.fillStyle = '#8bc8b3';
+        g.fillText('1–6 / 滚轮选武器 · 按住鼠标左键开火或挥砍', bx + 16, by + 45);
+        inv.forEach((w, i) => {
+          const def = B.WEAPON_BY_ID[w.id], y = by + 67 + i * 27, active = i === sel;
+          g.fillStyle = active ? 'rgba(255,225,154,.16)' : 'rgba(255,255,255,.025)';
+          if (g.roundRect) { g.beginPath(); g.roundRect(bx + 10, y - 12, boxW - 20, 24, 6); g.fill(); } else g.fillRect(bx + 10, y - 12, boxW - 20, 24);
+          g.fillStyle = active ? '#ffe29a' : '#6a9a8d'; g.font = '800 13px "Microsoft YaHei", sans-serif'; g.fillText(String(i + 1), bx + 20, y);
+          g.fillStyle = active ? '#f7fff7' : '#a2c8b9'; g.font = active ? '800 15px "Microsoft YaHei", sans-serif' : '600 14px "Microsoft YaHei", sans-serif';
+          g.fillText((def ? def.name : w.id) + '  ' + (B.TIERS[w.tier] ? B.TIERS[w.tier].short : ''), bx + 44, y);
+          if (active) { g.fillStyle = '#ffe29a'; g.textAlign = 'right'; g.font = '700 12px "Microsoft YaHei", sans-serif'; g.fillText(w.cd > 0.03 ? `冷却 ${w.cd.toFixed(1)}s` : '就绪 · 左键', bx + boxW - 18, y); g.textAlign = 'left'; }
+        });
+        g.restore();
       }
       if (this.game.state === 'wave' && ((!this.locked && this.effectiveLookMode() === 'pointer') || now < this._modeHintUntil)) {
         const lm = this.effectiveLookMode();

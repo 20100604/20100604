@@ -197,10 +197,11 @@
     getMoveInput() {
       let x = 0, y = 0;
       const k = this.keys;
-      if (k.KeyA || k.ArrowLeft) x -= 1;
-      if (k.KeyD || k.ArrowRight) x += 1;
-      if (k.KeyW || k.ArrowUp) y -= 1;
-      if (k.KeyS || k.ArrowDown) y += 1;
+      const arrowsSolo = !(this.run && this.run.ally);
+      if (k.KeyA || (arrowsSolo && k.ArrowLeft)) x -= 1;
+      if (k.KeyD || (arrowsSolo && k.ArrowRight)) x += 1;
+      if (k.KeyW || (arrowsSolo && k.ArrowUp)) y -= 1;
+      if (k.KeyS || (arrowsSolo && k.ArrowDown)) y += 1;
       const len = Math.hypot(x, y);
       if (len > 0) { x /= len; y /= len; }
       if (len > 0 && this.view3d && this.view3d.active) {
@@ -312,12 +313,14 @@
       const character = CHAR_BY_ID[characterId] || B.CHARACTERS[0];
       const difficulty = DIFF_BY_ID[difficultyId] || B.DIFFICULTIES[0];
       const guardMode = mode === 'guard';
+      const endlessMode = mode === 'endless';
+      const coopMode = mode === 'coop';
       const chosenMap = guardMode ? B.GUARD.mapId : (B.BIOMES[mapId] ? mapId : (B.BIOMES[this.meta.lastMap] ? this.meta.lastMap : 'meadow'));
       this.meta.runs = (this.meta.runs || 0) + 1;
       this.meta.lastChar = character.id;
       this.meta.lastDiff = difficulty.id;
       if (!guardMode) this.meta.lastMap = chosenMap;
-      this.meta.lastMode = guardMode ? 'guard' : 'adventure';
+      this.meta.lastMode = guardMode ? 'guard' : (endlessMode ? 'endless' : 'adventure');
       this.saveMeta();
       this.homeHeroId = character.id;
       this.carriedLocks = [];
@@ -344,7 +347,7 @@
       this.keys = Object.create(null);
 
       const run = {
-        character, difficulty, mapId: chosenMap, mode: guardMode ? 'guard' : 'adventure', result: null, recorded: false, dead: false,
+        character, difficulty, mapId: chosenMap, mode: guardMode ? 'guard' : (endlessMode ? 'endless' : (coopMode ? 'coop' : 'adventure')), result: null, recorded: false, dead: false,
         retryCount: 0,
         level: 1, xp: 0, xpNext: xpForLevel(1), pendingLevels: 0, upgradePicks: 0, upgradePityIV: 0, statDraftCount: 0,
         mechanics: {}, mechanicCd: { backlash: 0, dash_nova: 0, firefly: 0 },
@@ -352,7 +355,7 @@
         mechanicCounters: { echo: 0, cloudpiercer: 0, firefly: 0, overbloomAccum: 0, overbloomTick: 0 },
         shield: 0, shieldTime: 0, lastAttackBase: 8,
         levelChoices: [],
-        gold: 12, hp: 1, maxHp: 1, stats: {},
+        gold: 12, hp: 1, maxHp: 1, stats: {}, selectedWeapon: 0,
         statBonus: {}, items: [], inventory: [],
         wave: 1, waveTime: 0, waveDuration: B.waveDuration(1),
         traitCd: 0, resonance: 0, summons: [], summonCd: 0.8,
@@ -373,6 +376,7 @@
           walkT: 0, hitFlash: 0, trail: []
         }
       };
+      if (coopMode) run.ally = { x: W / 2 + 72, y: H / 2 + 48, r: 15, vx: 0, vy: 0, walkT: 0, facing: -Math.PI / 2, aimAngle: -Math.PI / 2, aimTime: 0, lastMoveX: 0, lastMoveY: -1 };
       this.run = run;
       this.recalcStats(false);
       run.hp = run.maxHp;
@@ -472,10 +476,12 @@
         wave === 6 ? [{ t: 5.5, done: false }] :
         wave === 11 ? [{ t: 6, done: false }] :
         wave === 15 || wave === 18 ? [{ t: 5, done: false }, { t: 12, done: false }] : [];
+      if (run.mode === 'endless' && wave > 20) run.eliteSchedule = [{ t: run.waveDuration * .22, done: false }, { t: run.waveDuration * .52, done: false }, { t: run.waveDuration * .8, done: false }];
       const p = run.player;
       p.x = W / 2; p.y = H / 2 + 18; p.vx = 0; p.vy = 0;
       p.dashTime = 0; p.trail = []; p.aimTime = 0; p.facing = -Math.PI / 2;
       p.aimAngle = -Math.PI / 2;
+      if (run.ally) { const a = run.ally; a.x = p.x + 72; a.y = p.y + 30; a.vx = 0; a.vy = 0; a.walkT = 0; a.aimTime = 0; a.facing = -Math.PI / 2; a.aimAngle = -Math.PI / 2; }
       this.enemies = [];
       this.projectiles = [];
       this.eProjectiles = [];
@@ -501,6 +507,7 @@
       for (const k of ['sporefeed', 'thundercharge', 'school_blade', 'school_blast', 'school_element']) run.mechanicCd[k] = 0;
       run.inventory.forEach((w, i) => {
         w.cd = 0.15 + Math.random() * 0.22;
+        w.allyCd = 0.25 + i * 0.09;
         w.flash = 0;
         w.orbitAngle = (w.orbitAngle || 0) + i * 0.6;
         w.orbitHitTimes = new Map();
@@ -571,8 +578,9 @@
         return;
       }
       // v4.12：所有升级统一在波末处理；最终波也要先把待选灵光选完再结算。
-      if (run.pendingLevels > 0) { this.openLevelUp(run.wave >= B.TOTAL_WAVES ? 'victory' : 'shop'); return; }
-      if (run.wave >= B.TOTAL_WAVES) { this.endRun('victory'); return; }
+      const finalWave = run.mode !== 'endless' && run.wave >= B.TOTAL_WAVES;
+      if (run.pendingLevels > 0) { this.openLevelUp(finalWave ? 'victory' : 'shop'); return; }
+      if (finalWave) { this.endRun('victory'); return; }
       this.enterShop();
     }
 
@@ -1899,6 +1907,7 @@
       this.updateObstacles(dt);
       this.updatePlayer(dt);
       if (this.state !== 'wave') return;
+      this.updateAlly(dt);
       this.updateWaveExtras(dt);
       if (this.state !== 'wave') return;
       this.updateSpawning(dt);
@@ -2444,9 +2453,69 @@
       return Math.max(0.3, f);
     }
 
+    updateAlly(dt) {
+      const run = this.run, a = run && run.ally;
+      if (!a) return;
+      const k = this.keys;
+      let ix = 0, iy = 0;
+      if (k.ArrowLeft) ix -= 1; if (k.ArrowRight) ix += 1; if (k.ArrowUp) iy -= 1; if (k.ArrowDown) iy += 1;
+      if (!ix && !iy) {
+        const dx = run.player.x - a.x, dy = run.player.y - a.y, d = Math.hypot(dx, dy);
+        if (d > 150) { ix = dx / d; iy = dy / d; }
+      }
+      const len = Math.hypot(ix, iy); if (len > 0) { ix /= len; iy /= len; }
+      const speed = 238 * Math.max(0.5, 1 + (run.stats.speed || 0) / 100);
+      const mk = Math.min(1, dt * 12);
+      a.vx += (ix * speed - a.vx) * mk; a.vy += (iy * speed - a.vy) * mk;
+      if (!len) { a.vx *= Math.pow(0.001, dt); a.vy *= Math.pow(0.001, dt); }
+      const mx = a.vx * dt, my = a.vy * dt, steps = Math.max(1, Math.ceil(Math.hypot(mx, my) / 9));
+      for (let s = 0; s < steps; s++) {
+        a.x = clamp(a.x + mx / steps, ARENA.x + 38, ARENA.x + ARENA.w - 38);
+        a.y = clamp(a.y + my / steps, ARENA.y + 36, ARENA.y + ARENA.h - 36);
+        this.resolvePlayerObstacles(a);
+      }
+      if (len) { a.walkT += dt * (Math.hypot(a.vx, a.vy) / Math.max(1, speed)); a.facing = Math.atan2(iy, ix); }
+      a.aimTime = Math.max(0, (a.aimTime || 0) - dt);
+      // 第二玩家：方向键走位；芽灵同步使用队伍武器自动协攻（不占玩家冷却，不抢掉落/升级）。
+      for (const w of run.inventory) {
+        const def = WEAPON_BY_ID[w.id]; if (!def || def.type === 'orbit') continue;
+        w.allyCd = Math.max(0, (w.allyCd == null ? 0.3 : w.allyCd) - dt);
+        if (w.allyCd > 0) continue;
+        const nums = B.weaponNumbers(def, w.tier), range = nums.range * (1 + (run.stats.range || 0) / 100);
+        const target = this.nearestEnemy(a.x, a.y, range + 16, null, def.type === 'aura');
+        if (!target) continue;
+        const angle = Math.atan2(target.y - a.y, target.x - a.x);
+        a.aimAngle = angle; a.aimTime = .4;
+        w.allyCd = Math.max(.08, nums.cd / this.weaponSpeedFactor(run)) * 1.12;
+        const main = run.player;
+        run.player = a;
+        try { this.fireWeapon(def, w, target, range, nums, angle); } finally { run.player = main; }
+      }
+    }
+
+    nearestEnemyInAim(p, range, aimAngle, cone) {
+      const c = Math.cos(cone || 0.28), sn = Math.sin(cone || 0.28);
+      const fx = Math.cos(aimAngle), fy = Math.sin(aimAngle);
+      let best = null, bestScore = Infinity;
+      for (const e of this.enemies) {
+        if (!e || e.dead || e.spawnT > 0) continue;
+        const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy) || 1;
+        if (d > range + (e.r || 0)) continue;
+        const dot = (dx * fx + dy * fy) / d;
+        const cross = Math.abs(dx * fy - dy * fx) / d;
+        if (dot < c || cross > sn + (e.r || 0) / Math.max(1, d)) continue;
+        const score = (1 - dot) * 130 + d * 0.06;
+        if (score < bestScore) { bestScore = score; best = e; }
+      }
+      return best;
+    }
+
     updateWeapons(dt) {
       const run = this.run, p = run.player;
-      for (const w of run.inventory) {
+      const manual3d = !!(this.view3d && this.view3d.active && run.mode !== 'guard');
+      const selected = Math.max(0, Math.min(run.inventory.length - 1, run.selectedWeapon || 0));
+      for (let wi = 0; wi < run.inventory.length; wi++) {
+        const w = run.inventory[wi];
         const def = WEAPON_BY_ID[w.id];
         if (!def || def.type === 'orbit') continue;
         w.cd -= dt;
@@ -2454,12 +2523,20 @@
         if (w.cd > 0) continue;
         const nums = B.weaponNumbers(def, w.tier);
         let range = nums.range * (1 + (run.stats.range || 0) / 100);
-        const target = this.nearestEnemy(p.x, p.y, range + 16, null, def.type === 'aura');
+        let angle, target;
+        if (manual3d) {
+          if (wi !== selected || !this.view3d.manualFireHeld) continue;
+          angle = (this.view3d.yaw || 0) - Math.PI / 2;
+          target = this.nearestEnemyInAim(p, range + 16, angle, 0.34);
+        } else {
+          target = this.nearestEnemy(p.x, p.y, range + 16, null, def.type === 'aura');
+          if (target) angle = Math.atan2(target.y - p.y, target.x - p.x);
+        }
         if (!target) continue;
-        const angle = Math.atan2(target.y - p.y, target.x - p.x);
         const cd = Math.max(0.08, nums.cd / this.weaponSpeedFactor(run));
         w.cd = cd;
         w.flash = 1;
+        w.attackSeq = (w.attackSeq || 0) + 1;
         w.targetAngle = angle;
         p.aimAngle = angle;
         p.aimTime = 0.4;

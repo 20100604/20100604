@@ -7,7 +7,7 @@ window.BUD = window.BUD || {};
 
   B.TITLE = '芽斗士';
   B.SUBTITLE = '萤野狂潮';
-  B.VERSION = '3.14.0';
+  B.VERSION = '3.15.0';
 
   /* ---------------- v4.12 规则口径：生命显示（基础10.0，内部1点=0.1）与动态物价 ---------------- */
   B.HP_UNIT = 10;
@@ -1206,12 +1206,12 @@ window.BUD = window.BUD || {};
   B.enemyDamageMult = function (wave) { const n = Math.max(0, (wave || 1) - 1); return 1 + 0.07 * n + 0.0035 * n * n; };
   B.enemyRateMult = function (wave) { const n = Math.max(0, (wave || 1) - 1); return Math.min(2.05, 1 + 0.033 * n + 0.001 * n * n); };
   B.enemyActiveCapMax = function (profile) { return profile === 'low' ? 96 : (profile === 'balanced' ? 112 : 124); };
-  B.isBossWave = function (wave) { return wave === 10 || wave === 20; };
-  B.bossIdForWave = function (wave) { return wave === 10 ? 'boss_crown' : (wave === 20 ? 'boss_final' : null); };
+  B.isBossWave = function (wave) { return wave === 10 || wave === 20 || (wave > 20 && wave % 5 === 0); };
+  B.bossIdForWave = function (wave) { return wave === 10 ? 'boss_crown' : (wave === 20 || (wave > 20 && wave % 10 === 0) ? 'boss_final' : null); };
   B.BOSSES_BY_BIOME = { meadow: 'boss_crown', grove: 'boss_mother_umbrella', ember: 'boss_cinder_rhino', lake: 'boss_mirage_mother', sky: 'boss_star_moth' };
   B.bossForWave = function (wave, mapId) {
-    if (wave === 20) return 'boss_final';
-    if (wave === 10) return B.BOSSES_BY_BIOME[mapId] || 'boss_crown';
+    if (wave === 20 || (wave > 20 && wave % 10 === 0)) return 'boss_final';
+    if (wave === 10 || (wave > 20 && wave % 5 === 0)) return B.BOSSES_BY_BIOME[mapId] || 'boss_crown';
     return null;
   };
 
