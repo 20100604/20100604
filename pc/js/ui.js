@@ -248,6 +248,7 @@
     constructor() {
       this.game = null;
       this.selectedChar = 'aya';
+      this.selectedChar2 = 'lili';
       this.selectedDiff = 'normal';
       this.selectedMap = 'meadow';
       this.selectedMode = 'adventure';
@@ -461,7 +462,16 @@
       this.ui.diffDesc.textContent = d.desc;
       this.ui.mapDesc.textContent = guard
         ? '守住灵种与三道防线十五波。拾取灵晶，在整备中升级防线、修复或建造防护塔；战斗中只能依靠已有防线与塔。'
-        : `${m.desc} ${m.modsText}。${endless ? '无尽试炼：没有终点波次，20波后每5波循环域主、每10波终焉首领，越深敌人越强。' : ''}${coop ? '本地双人：P1 用 WASD/空格/F；P2 用方向键控制芽灵走位，芽灵会自动协助攻击。合作模式使用 2D 俯视。' : ''}`;
+        : `${m.desc} ${m.modsText}。${endless ? '无尽试炼：没有终点波次，20波后每5波循环域主、每10波终焉首领，越深敌人越强。' : ''}${coop ? '本地双人：P1 用 WASD/空格/F；P2 用方向键走位并自动协攻；P2 有独立角色、灵砂钱包、升级三选一与商店装备（商店顶部切换 P1/P2）。合作模式使用 2D 俯视。' : ''}`;
+      const p2panel = document.getElementById('coop-p2-panel');
+      if (p2panel) {
+        p2panel.classList.toggle('hidden', !coop);
+        if (coop) {
+          if (!B.CHAR_BY_ID[this.selectedChar2]) this.selectedChar2 = (B.CHARACTERS.find(c => c.id !== ch.id) || B.CHARACTERS[0]).id;
+          const opts = document.getElementById('coop-p2-options');
+          if (opts) opts.innerHTML = B.CHARACTERS.map(c => `<button type="button" class="coop-p2-option ${c.id === this.selectedChar2 ? 'selected' : ''}" data-p2-char="${c.id}" title="${c.title || c.name} · ${B.WEAPON_BY_ID[c.weapon] ? B.WEAPON_BY_ID[c.weapon].name : ''}"><span>${avatarSvg(c)}</span><b>${c.name}</b></button>`).join('');
+        }
+      }
       this.game.homeHeroId = ch.id;
       this.renderCharacterShowcase();
     }
@@ -590,7 +600,7 @@
       this.setupOpen = false;
       if (this.selectedMode === 'guard') this.game.startRun(this.selectedChar, this.selectedDiff, B.GUARD.mapId, 'guard');
       else if (this.selectedMode === 'endless') this.game.startRun(this.selectedChar, this.selectedDiff, this.selectedMap, 'endless');
-      else if (this.selectedMode === 'coop') this.game.startRun(this.selectedChar, this.selectedDiff, this.selectedMap, 'coop');
+      else if (this.selectedMode === 'coop') this.game.startRun(this.selectedChar, this.selectedDiff, this.selectedMap, 'coop', this.selectedChar2);
       else this.game.startRun(this.selectedChar, this.selectedDiff, this.selectedMap);
     }
 
@@ -976,6 +986,8 @@
       u.btnGuard.addEventListener('click', () => this.openSetup('home', 'guard'));
       const be = document.getElementById('btn-endless'); if (be) be.addEventListener('click', () => this.openSetup('home', 'endless'));
       const bc = document.getElementById('btn-coop'); if (bc) bc.addEventListener('click', () => this.openSetup('home', 'coop'));
+      const p2opts = document.getElementById('coop-p2-options');
+      if (p2opts) p2opts.addEventListener('click', ev => { const b = ev.target.closest('[data-p2-char]'); if (!b) return; this.selectedChar2 = b.dataset.p2Char; this.syncSelections(); B.audio.sfx('click'); });
       u.btnGuide.addEventListener('click', () => this.openGuide());
       const skillBtn = document.getElementById('btn-hud-skill');
       if (skillBtn) skillBtn.addEventListener('click', () => this.game.castCharacterSkill());
@@ -1068,12 +1080,14 @@
         const card = ev.target.closest('.shop-card');
         if (!card) return;
         const buy = ev.target.closest('[data-buy-index]') || card.querySelector('[data-buy-index]');
-        if (buy && !buy.disabled) { this.game.buyOffer(Number(buy.dataset.buyIndex)); }
+        if (buy && !buy.disabled) { this.game.buyOffer(Number(buy.dataset.buyIndex), this.game.run.shopOwner === 2 ? 2 : 1); }
       });
-      u.btnReroll.addEventListener('click', () => { this.game.rerollShop(); });
+      u.btnReroll.addEventListener('click', () => { this.game.rerollShop(this.game.run.shopOwner === 2 ? 2 : 1); });
       const levelReroll = document.getElementById('btn-levelup-reroll');
       if (levelReroll) levelReroll.addEventListener('click', () => { if (this.game.rerollLevelUp()) B.audio.sfx('levelup'); });
-      u.btnHeal.addEventListener('click', () => { this.game.buyHeal(); });
+      u.btnHeal.addEventListener('click', () => { this.game.buyHeal(this.game.run.shopOwner === 2 ? 2 : 1); });
+      const shopTabs = document.getElementById('shop-owner-tabs');
+      if (shopTabs) shopTabs.addEventListener('click', ev => { const b = ev.target.closest('[data-shop-owner]'); if (!b) return; this.game.run.shopOwner = Number(b.dataset.shopOwner) === 2 ? 2 : 1; B.audio.sfx('click'); this.renderShop(); });
       u.btnNextWave.addEventListener('click', () => { B.audio.sfx('click'); this.game.startNextWave(); });
       u.shopResonance.addEventListener('click', (ev) => {
         const row = ev.target.closest('[data-set-id]');
@@ -1097,7 +1111,7 @@
         const run = this.game.run;
         if (!run) return;
         B.audio.resume(); B.audio.sfx('click');
-        this.game.startRun(run.character.id, run.difficulty.id, run.mapId, run.mode);
+        this.game.startRun(run.character.id, run.difficulty.id, run.mapId, run.mode, run.ally && run.ally.character ? run.ally.character.id : this.selectedChar2);
       });
       u.btnRetry.addEventListener('click', () => {
         B.audio.sfx('click');
@@ -1107,6 +1121,7 @@
         const run = this.game.run;
         if (run) {
           this.selectedChar = run.character.id; this.selectedDiff = run.difficulty.id;
+          if (run.ally && run.ally.character) this.selectedChar2 = run.ally.character.id;
           if (run.mode !== 'guard') this.selectedMap = run.mapId;
         }
         const endMode = run && ['guard', 'endless', 'coop'].includes(run.mode) ? run.mode : 'adventure';
@@ -1408,6 +1423,22 @@
 
     /* ---------------- 商店 ---------------- */
     renderShop() {
+      const game = this.game, run = game.run;
+      if (!run || !game.shop) return;
+      const owner = run.mode === 'coop' && run.shopOwner === 2 ? 2 : 1;
+      const tabs = document.getElementById('shop-owner-tabs');
+      if (tabs) {
+        const show = run.mode === 'coop' && run.ally;
+        tabs.classList.toggle('hidden', !show);
+        if (show) tabs.innerHTML =
+          `<button type="button" class="shop-owner-tab ${owner === 1 ? 'active' : ''}" data-shop-owner="1"><span>P1 · ${run.character.name}</span><b>✦ ${run.gold}</b></button>` +
+          `<button type="button" class="shop-owner-tab ${owner === 2 ? 'active' : ''}" data-shop-owner="2"><span>P2 · ${run.ally.character.name}</span><b>✦ ${run.ally.gold}</b></button>`;
+      }
+      if (owner === 2) return game.withActor(2, () => this._renderShop());
+      return this._renderShop();
+    }
+
+    _renderShop() {
       const game = this.game, run = game.run, shop = game.shop;
       if (!run || !shop) return;
       const u = this.ui;
@@ -1581,19 +1612,21 @@
     renderLevelUp() {
       const game = this.game, run = game.run;
       if (!run) return;
-      this.ui.levelupLevel.textContent = String(run.level);
-      this.ui.levelupPending.textContent = run.pendingLevels > 0 ? `波末待选 ×${run.pendingLevels}` : '';
+      const owner = game.levelActor === 2 && run.ally ? run.ally : run;
+      const p2 = owner !== run;
+      this.ui.levelupLevel.textContent = (p2 ? 'P2 · ' : '') + String(owner.level);
+      this.ui.levelupPending.textContent = owner.pendingLevels > 0 ? `波末待选 ×${owner.pendingLevels}` : '';
       const rr = document.getElementById('btn-levelup-reroll');
       if (rr) {
-        const rc = this.game.levelRerollCost(run.wave, run.levelChoiceRerolls || 0);
-        rr.textContent = `↻ 刷新灵光 ✦${rc}`; rr.disabled = run.gold < rc;
-        rr.title = `本波刷新基准 + 本次已刷新 ${run.levelChoiceRerolls || 0} 次；重掷三选一，不消耗选择次数、不推进保底。`;
+        const rc = this.game.levelRerollCost(run.wave, owner.levelChoiceRerolls || 0);
+        rr.textContent = `↻ 刷新${p2 ? ' P2 ' : ''}灵光 ✦${rc}`; rr.disabled = owner.gold < rc;
+        rr.title = `本波刷新基准 + 本次已刷新 ${owner.levelChoiceRerolls || 0} 次；重掷三选一，不消耗选择次数、不推进保底。`;
       }
-      const isMech = run.levelChoices[0] && run.levelChoices[0].kind === 'mechanic';
-      this.ui.levelupSubtitle.textContent = isMech
+      const isMech = owner.levelChoices[0] && owner.levelChoices[0].kind === 'mechanic';
+      this.ui.levelupSubtitle.textContent = (p2 ? 'P2 灵光 · ' : '') + (isMech
         ? '灵光演化 · 选择一项机制赠予你的芽斗士。'
-        : '从三枚灵光中，选择一项赠予你的芽斗士。';
-      this.ui.levelupCards.innerHTML = run.levelChoices.map((c, i) => {
+        : '从三枚灵光中，选择一项赠予你的芽斗士。');
+      this.ui.levelupCards.innerHTML = owner.levelChoices.map((c, i) => {
         if (c.kind === 'mechanic') {
           return `
         <button class="upgrade-card mechanic-card" type="button" data-upgrade-index="${i}" data-kind="mechanic" style="--accent:${c.color};--stat:${c.color}">

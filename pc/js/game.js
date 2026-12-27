@@ -69,6 +69,7 @@
       this.lastFrame = performance.now();
       this.run = null;
       this.shop = null;
+      this.levelActor = 1;
       this.carriedLocks = [];
       this.overlayReturn = 'wave';
       this.boss = null;
@@ -309,7 +310,7 @@
     }
 
     /* ---------------- 创建一局 ---------------- */
-    startRun(characterId, difficultyId, mapId, mode) {
+    startRun(characterId, difficultyId, mapId, mode, coopCharacterId) {
       if (this.view3d && this.view3d.active) this.view3d.deactivate();
       const character = CHAR_BY_ID[characterId] || B.CHARACTERS[0];
       const difficulty = DIFF_BY_ID[difficultyId] || B.DIFFICULTIES[0];
@@ -348,7 +349,7 @@
       this.keys = Object.create(null);
 
       const run = {
-        character, difficulty, mapId: chosenMap, mode: guardMode ? 'guard' : (endlessMode ? 'endless' : (coopMode ? 'coop' : 'adventure')), result: null, recorded: false, dead: false,
+        character, difficulty, mapId: chosenMap, mode: guardMode ? 'guard' : (endlessMode ? 'endless' : (coopMode ? 'coop' : 'adventure')), result: null, recorded: false, dead: false, shopOwner: 1,
         retryCount: 0,
         level: 1, xp: 0, xpNext: xpForLevel(1), pendingLevels: 0, upgradePicks: 0, upgradePityIV: 0, statDraftCount: 0,
         mechanics: {}, mechanicCd: { backlash: 0, dash_nova: 0, firefly: 0 },
@@ -382,12 +383,76 @@
       this.recalcStats(false);
       run.hp = run.maxHp;
       this.acquireWeapon(character.weapon, 0, true);
+      if (coopMode) this.initCoopRun(coopCharacterId);
       if (guardMode) {
         this.initGuardRun();
         this.enterGuardPrep(true);
         return;
       }
       this.beginWave();
+    }
+
+    /* ---------------- v4.18 本地双人：P2 独立角色/装备/经济/升级 ---------------- */
+    withActor(owner, fn) {
+      const run = this.run, p2 = run && run.ally;
+      if (owner !== 2 || !p2 || this._actorOwner === 2) return fn();
+      const keys = ['character','stats','statBonus','inventory','items','gold','weaponCopies','level','xp','xpNext','pendingLevels','upgradePicks','statDraftCount','upgradePityIV','levelChoices','levelChoiceRerolls','mechanics','mechanicCd','mechanicReady','mechanicCounters','shield','shieldTime','maxHp','hp','lastAttackBase','activeSkillCd','activeSkillCdMax','skillBuffTime','skillGuardTime','skillGuardFactor','skillRegenTime','skillRegenRate','firetailTime','rapidTrack'];
+      const saved = { player: run.player };
+      for (const k of keys) { saved[k] = run[k]; if (Object.prototype.hasOwnProperty.call(p2, k)) run[k] = p2[k]; }
+      run.player = p2;
+      this._actorOwner = 2;
+      try { return fn(); }
+      finally {
+        for (const k of keys) if (Object.prototype.hasOwnProperty.call(p2, k)) p2[k] = run[k];
+        for (const k of keys) run[k] = saved[k];
+        run.player = saved.player;
+        this._actorOwner = 0;
+      }
+    }
+
+    initCoopRun(coopCharacterId) {
+      const run = this.run, a = run.ally;
+      if (!a) return;
+      let ch2 = CHAR_BY_ID[coopCharacterId];
+      if (!ch2) ch2 = B.CHARACTERS.find(c => c.id !== run.character.id) || run.character;
+      Object.assign(a, {
+        character: ch2, level: 1, xp: 0, xpNext: xpForLevel(1), pendingLevels: 0, upgradePicks: 0, upgradePityIV: 0, statDraftCount: 0,
+        statBonus: {}, stats: {}, maxHp: 1, hp: 0, gold: 12, items: [], inventory: [], weaponCopies: {}, levelChoices: [], levelChoiceRerolls: 0,
+        mechanics: {}, mechanicCd: { backlash: 0, dash_nova: 0, firefly: 0 }, mechanicReady: { backlash: 0 },
+        mechanicCounters: { echo: 0, cloudpiercer: 0, firefly: 0, overbloomAccum: 0, overbloomTick: 0 },
+        shield: 0, shieldTime: 0, lastAttackBase: 8, activeSkillCd: 0, activeSkillCdMax: 0, skillBuffTime: 0, skillGuardTime: 0,
+        skillGuardFactor: 1, skillRegenTime: 0, skillRegenRate: 0, firetailTime: 0, rapidTrack: null, pendingWeapon: null, facing: -Math.PI / 2, aimAngle: -Math.PI / 2
+      });
+      const w = { uid: this.uid++, id: ch2.weapon, tier: 0, cd: .12, allyCd: .12, flash: 1, targetAngle: 0 };
+      a.inventory.push(w); a.weaponCopies[ch2.weapon] = 1;
+      this.withActor(2, () => { this.recalcStats(false); this.run.hp = this.run.maxHp; });
+    }
+
+    addAllyXp(value) {
+      const a = this.run && this.run.ally;
+      if (!a) return;
+      const mapMods = (B.BIOMES[this.run.mapId] && B.BIOMES[this.run.mapId].mods) || {};
+      a.xp += value * (mapMods.xpMul || 1);
+      while (a.xp >= a.xpNext) { a.xp -= a.xpNext; a.level++; a.pendingLevels++; a.xpNext = xpForLevel(a.level); }
+    }
+
+    rollP2Choices(isReroll) {
+      const run = this.run, a = run && run.ally;
+      if (!a) return;
+      this.withActor(2, () => this.rollLevelChoices(!!isReroll));
+    }
+
+    openAllyLevelUp(returnTo) {
+      const run = this.run, a = run && run.ally;
+      if (!a || !a.pendingLevels) return false;
+      this.overlayReturn = returnTo || 'shop';
+      this.levelActor = 2;
+      a.levelChoiceRerolls = 0;
+      this.withActor(2, () => { this.run.levelChoiceRerolls = 0; this.rollLevelChoices(false); });
+      this.levelFlash = 1;
+      this.setState('levelup');
+      B.audio.sfx('levelup');
+      return true;
     }
 
     recalcStats(healDelta) {
@@ -483,6 +548,7 @@
       p.dashTime = 0; p.trail = []; p.aimTime = 0; p.facing = -Math.PI / 2;
       p.aimAngle = -Math.PI / 2;
       if (run.ally) { const a = run.ally; a.x = p.x + 72; a.y = p.y + 30; a.vx = 0; a.vy = 0; a.walkT = 0; a.aimTime = 0; a.facing = -Math.PI / 2; a.aimAngle = -Math.PI / 2; }
+      if (run.ally && run.ally.inventory) run.ally.inventory.forEach(w => { w.allyCd = 0.25; w.flash = 0; w.cd = 0; });
       this.enemies = [];
       this.projectiles = [];
       this.eProjectiles = [];
@@ -581,6 +647,7 @@
       // v4.12：所有升级统一在波末处理；最终波也要先把待选灵光选完再结算。
       const finalWave = run.mode !== 'endless' && run.wave >= B.TOTAL_WAVES;
       if (run.pendingLevels > 0) { this.openLevelUp(finalWave ? 'victory' : 'shop'); return; }
+      if (run.mode === 'coop' && run.ally && run.ally.pendingLevels > 0) { this.openAllyLevelUp(finalWave ? 'victory' : 'shop'); return; }
       if (finalWave) { this.endRun('victory'); return; }
       this.enterShop();
     }
@@ -1422,6 +1489,7 @@
       const run = this.run;
       if (!run) return;
       this.overlayReturn = returnTo || 'wave';
+      this.levelActor = 1;
       run.levelChoiceRerolls = 0;
       this.rollLevelChoices();
       this.levelFlash = 1;
@@ -1432,6 +1500,26 @@
     chooseUpgrade(index) {
       const run = this.run;
       if (this.state !== 'levelup' || !run) return;
+      if (this.levelActor === 2 && run.ally) {
+        const a = run.ally, choice = a.levelChoices[index];
+        if (!choice) return;
+        this.withActor(2, () => {
+          const own = this.run;
+          if (choice.kind === 'mechanic') this.applyMechanicChoice(choice);
+          else {
+            own.statBonus[choice.stat] = (own.statBonus[choice.stat] || 0) + choice.value;
+            own.statDraftCount = (own.statDraftCount || 0) + 1;
+            this.recalcStats(choice.stat === 'maxHp');
+          }
+          own.upgradePicks = (own.upgradePicks || 0) + 1;
+          own.pendingLevels = Math.max(0, own.pendingLevels - 1);
+          own.levelChoices = [];
+          if (own.pendingLevels > 0) { own.levelChoiceRerolls = 0; this.rollLevelChoices(false); }
+        });
+        if (a.pendingLevels > 0) { B.audio.sfx('levelup'); this.emitState(); return; }
+        this.afterUpgradeSelection();
+        return;
+      }
       const choice = run.levelChoices[index];
       if (!choice) return;
       if (choice.kind === 'mechanic') {
@@ -1451,6 +1539,14 @@
         B.audio.sfx('levelup');
         return;
       }
+      this.afterUpgradeSelection();
+    }
+
+    afterUpgradeSelection() {
+      const run = this.run;
+      if (!run) return;
+      if (run.mode === 'coop' && run.ally && run.ally.pendingLevels > 0) { this.openAllyLevelUp(this.overlayReturn); return; }
+      this.levelActor = 1;
       if (this.overlayReturn === 'shop') {
         this.enterShop();
       } else if (this.overlayReturn === 'guardprep') {
@@ -1471,6 +1567,19 @@
     rerollLevelUp() {
       const run = this.run;
       if (!run || this.state !== 'levelup') return false;
+      if (this.levelActor === 2 && run.ally) {
+        let ok = false;
+        this.withActor(2, () => {
+          const own = this.run;
+          if (own.pendingLevels <= 0) return;
+          const cost = this.levelRerollCost(own.wave, own.levelChoiceRerolls || 0);
+          if (own.gold < cost) { if (this.cb.onToast) this.cb.onToast(`P2 灵砂不足，刷新灵光需要 ${cost}。`, 'warn'); return; }
+          own.gold -= cost; own.levelChoiceRerolls = (own.levelChoiceRerolls || 0) + 1;
+          this.rollLevelChoices(true); ok = true;
+        });
+        if (ok) { this.emitState(); B.audio.sfx('click'); }
+        return ok;
+      }
       const cost = this.levelRerollCost(run.wave, run.levelChoiceRerolls || 0);
       if (run.gold < cost) {
         if (this.cb.onToast) this.cb.onToast(`灵砂不足，刷新灵光需要 ${cost}。`, 'warn');
@@ -1768,10 +1877,20 @@
       if (!run) return;
       const guard = run.mode === 'guard';
       this.shop = this.generateShop(guard ? run.wave : run.wave + 1, guard ? Math.max(0, run.wave - 1) : run.wave);
+      run.shopOwner = 1;
       this.setState('shop');
     }
 
-    buyOffer(index) {
+    buyOffer(index, owner) {
+      const run = this.run;
+      if (!run || owner !== 2 || !run.ally) return this._buyOfferActive(index, false);
+      let ok = false;
+      this.withActor(2, () => { ok = this._buyOfferActive(index, true); });
+      if (ok) this.emitState();
+      return ok;
+    }
+
+    _buyOfferActive(index, silent) {
       if (this.state !== 'shop' || !this.shop || !this.run) return false;
       const run = this.run, offer = this.shop.offers[index];
       if (!offer || offer.bought) return false;
@@ -1797,11 +1916,20 @@
         if (this.cb.onToast) this.cb.onToast(`获得奇物：${item.name}`, 'good');
         B.audio.sfx('buy');
       }
-      this.emitState();
+      if (!silent) this.emitState();
       return true;
     }
 
-    rerollShop() {
+    rerollShop(owner) {
+      const run = this.run;
+      if (!run || owner !== 2 || !run.ally) return this._rerollShopActive(false);
+      let ok = false;
+      this.withActor(2, () => { ok = this._rerollShopActive(true); });
+      if (ok) this.emitState();
+      return ok;
+    }
+
+    _rerollShopActive(silent) {
       if (this.state !== 'shop' || !this.shop || !this.run) return false;
       const shop = this.shop, run = this.run;
       if (run.gold < shop.rerollCost) {
@@ -1826,7 +1954,7 @@
       this.applyWishOffer(next, shop.clearedWave);
       shop.offers = next;
       B.audio.sfx('click');
-      this.emitState();
+      if (!silent) this.emitState();
       return true;
     }
 
@@ -1839,7 +1967,16 @@
       this.emitState();
     }
 
-    buyHeal() {
+    buyHeal(owner) {
+      const run = this.run;
+      if (!run || owner !== 2 || !run.ally) return this._buyHealActive(false);
+      let ok = false;
+      this.withActor(2, () => { ok = this._buyHealActive(true); });
+      if (ok) this.emitState();
+      return ok;
+    }
+
+    _buyHealActive(silent) {
       if (this.state !== 'shop' || !this.shop || !this.run) return false;
       const shop = this.shop, run = this.run;
       if (shop.healUsed) return false;
@@ -1857,7 +1994,7 @@
       const got = this.healPlayer(heal, true);
       if (this.cb.onToast) this.cb.onToast(`药草茶清香四溢，生命 +${B.fmtHp(got)}`, 'heal');
       B.audio.sfx('heal');
-      this.emitState();
+      if (!silent) this.emitState();
       return true;
     }
 
@@ -2465,7 +2602,7 @@
         if (d > 150) { ix = dx / d; iy = dy / d; }
       }
       const len = Math.hypot(ix, iy); if (len > 0) { ix /= len; iy /= len; }
-      const speed = 238 * Math.max(0.5, 1 + (run.stats.speed || 0) / 100);
+      const speed = 238 * Math.max(0.5, 1 + ((a.stats && a.stats.speed) || 0) / 100);
       const mk = Math.min(1, dt * 12);
       a.vx += (ix * speed - a.vx) * mk; a.vy += (iy * speed - a.vy) * mk;
       if (!len) { a.vx *= Math.pow(0.001, dt); a.vy *= Math.pow(0.001, dt); }
@@ -2477,21 +2614,24 @@
       }
       if (len) { a.walkT += dt * (Math.hypot(a.vx, a.vy) / Math.max(1, speed)); a.facing = Math.atan2(iy, ix); }
       a.aimTime = Math.max(0, (a.aimTime || 0) - dt);
-      // 第二玩家：方向键走位；芽灵同步使用队伍武器自动协攻（不占玩家冷却，不抢掉落/升级）。
-      for (const w of run.inventory) {
-        const def = WEAPON_BY_ID[w.id]; if (!def || def.type === 'orbit') continue;
-        w.allyCd = Math.max(0, (w.allyCd == null ? 0.3 : w.allyCd) - dt);
-        if (w.allyCd > 0) continue;
-        const nums = B.weaponNumbers(def, w.tier), range = nums.range * (1 + (run.stats.range || 0) / 100);
-        const target = this.nearestEnemy(a.x, a.y, range + 16, null, def.type === 'aura');
-        if (!target) continue;
-        const angle = Math.atan2(target.y - a.y, target.x - a.x);
-        a.aimAngle = angle; a.aimTime = .4;
-        w.allyCd = Math.max(.08, nums.cd / this.weaponSpeedFactor(run)) * 1.12;
-        const main = run.player;
-        run.player = a;
-        try { this.fireWeapon(def, w, target, range, nums, angle); } finally { run.player = main; }
-      }
+      // v4.18：P2 使用自己的角色、武器栏、属性、金币与升级；仅共享战场与敌人目标。
+      this.withActor(2, () => {
+        const own = this.run;
+        for (const w of own.inventory) {
+          const def = WEAPON_BY_ID[w.id]; if (!def || def.type === 'orbit') continue;
+          w.flash = Math.max(0, (w.flash || 0) - dt * 6.5);
+          w.allyCd = Math.max(0, (w.allyCd == null ? 0.3 : w.allyCd) - dt);
+          if (w.allyCd > 0) continue;
+          const nums = B.weaponNumbers(def, w.tier), range = nums.range * (1 + (own.stats.range || 0) / 100);
+          const target = this.nearestEnemy(a.x, a.y, range + 16, null, def.type === 'aura');
+          if (!target) continue;
+          const angle = Math.atan2(target.y - a.y, target.x - a.x);
+          a.aimAngle = angle; a.aimTime = .4;
+          w.allyCd = Math.max(.08, nums.cd / this.weaponSpeedFactor(own)) * 1.12;
+          w.flash = 1;
+          this.fireWeapon(def, w, target, range, nums, angle);
+        }
+      });
     }
 
     nearestEnemyInAim(p, range, aimAngle, cone) {
@@ -4223,19 +4363,20 @@
       });
     }
 
-    collectPickup(p, silent) {
+    collectPickup(p, silent, ownerIndex, quiet) {
       if (p.dead) return;
       p.dead = true;
-      if (p.type === 'gold') {
-        this.addGold(p.value);
-        B.audio.sfx('gold');
-      } else {
-        this.addXp(p.value, silent);
-      }
+      const owner = ownerIndex === 2 && this.run.ally ? 2 : 1;
+      const grant = () => {
+        if (p.type === 'gold') { this.addGold(p.value); if (!quiet) B.audio.sfx('gold'); }
+        else this.addXp(p.value, silent);
+        if (owner === 2) this.countMechanicPickup();
+        else this.countMechanicPickup();
+      };
+      if (owner === 2) this.withActor(2, grant); else grant();
       if (this.particles.length < 380) {
         this.addBurst(p.x, p.y, 2, p.type === 'gold' ? '#ffe083' : '#90fff0', 70);
       }
-      this.countMechanicPickup();
     }
 
     collectAllPickups(silent) {
@@ -4244,32 +4385,48 @@
       const list = this.pickups.slice();
       this.pickups = [];
       for (const p of list) {
-        p.dead = true;
-        if (p.type === 'gold') this.addGold(p.value);
-        else this.addXp(p.value, true);
+        let owner = 1;
+        if (run.ally) {
+          const d1 = Math.hypot(p.x - run.player.x, p.y - run.player.y);
+          const d2 = Math.hypot(p.x - run.ally.x, p.y - run.ally.y);
+          owner = d2 < d1 ? 2 : 1;
+        }
+        this.collectPickup(p, true, owner, true);
       }
     }
 
     updatePickups(dt) {
-      const run = this.run, p = run.player;
+      const run = this.run, p = run.player, a = run.ally;
       const magnet = Math.max(45, run.stats.pickup || 100);
       const magnet2 = magnet * magnet;
+      const aMagnet = a ? Math.max(45, (a.stats && a.stats.pickup) || 100) : 0;
+      const aMagnet2 = aMagnet * aMagnet;
       for (let i = this.pickups.length - 1; i >= 0; i--) {
         const pk = this.pickups[i];
         if (!pk) continue;
         if (pk.dead) { this.pickups.splice(i, 1); continue; }
         pk.age += dt;
-        const dx = p.x - pk.x, dy = p.y - pk.y;
-        const d2 = dx * dx + dy * dy;
-        if (pk.pull || d2 < magnet2) {
-          pk.pull = true;
-          const d = Math.sqrt(d2) || 1;
-          const desired = 300 + Math.min(800, pk.age * 170) + Math.max(0, magnet - d) * 4;
+        const d1x = p.x - pk.x, d1y = p.y - pk.y, d12 = d1x * d1x + d1y * d1y;
+        const d2x = a ? a.x - pk.x : 0, d2y = a ? a.y - pk.y : 0, d22 = a ? d2x * d2x + d2y * d2y : Infinity;
+        let owner = pk.pull && pk.owner ? pk.owner : 0;
+        if (!owner) {
+          const can1 = d12 < magnet2, can2 = !!a && d22 < aMagnet2;
+          if (can1 && can2) owner = d12 <= d22 ? 1 : 2;
+          else if (can1) owner = 1;
+          else if (can2) owner = 2;
+          if (owner) { pk.pull = true; pk.owner = owner; }
+        }
+        if (owner) {
+          const dx = owner === 2 ? d2x : d1x, dy = owner === 2 ? d2y : d1y;
+          const d = Math.sqrt(owner === 2 ? d22 : d12) || 1;
+          const mag = owner === 2 ? aMagnet : magnet;
+          const own = owner === 2 ? a : p;
+          const desired = 300 + Math.min(800, pk.age * 170) + Math.max(0, mag - d) * 4;
           const k = Math.min(1, dt * 9);
           pk.vx += (dx / d * desired - pk.vx) * k;
           pk.vy += (dy / d * desired - pk.vy) * k;
-          if (d < p.r + pk.r + 8) {
-            this.collectPickup(pk, false);
+          if (d < own.r + pk.r + 8) {
+            this.collectPickup(pk, false, owner);
             this.pickups.splice(i, 1);
             continue;
           }
@@ -4281,7 +4438,8 @@
         pk.x = clamp(pk.x, ARENA.x + 14, ARENA.x + ARENA.w - 14);
         pk.y = clamp(pk.y, ARENA.y + 14, ARENA.y + ARENA.h - 14);
         if (pk.age > 80) { // 不会永久堆积在场上
-          this.collectPickup(pk, false);
+          const owner = a && d22 < d12 ? 2 : 1;
+          this.collectPickup(pk, false, owner, true);
           this.pickups.splice(i, 1);
         }
       }
