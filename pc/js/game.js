@@ -187,6 +187,9 @@
         if (this.state === 'wave' && (code === 'Space' || code === 'ShiftLeft' || code === 'ShiftRight')) {
           this.tryDash();
         }
+        if (this.state === 'wave' && !ev.repeat && (code === 'Enter' || code === 'Numpad0') && this.run && this.run.mode === 'coop') {
+          ev.preventDefault(); this.castAllySkill();
+        }
       });
       window.addEventListener('keyup', (ev) => { this.keys[ev.code] = false; });
       window.addEventListener('blur', () => { this.keys = Object.create(null); });
@@ -396,7 +399,7 @@
     withActor(owner, fn) {
       const run = this.run, p2 = run && run.ally;
       if (owner !== 2 || !p2 || this._actorOwner === 2) return fn();
-      const keys = ['character','stats','statBonus','inventory','items','gold','weaponCopies','level','xp','xpNext','pendingLevels','upgradePicks','statDraftCount','upgradePityIV','levelChoices','levelChoiceRerolls','mechanics','mechanicCd','mechanicReady','mechanicCounters','shield','shieldTime','maxHp','hp','lastAttackBase','activeSkillCd','activeSkillCdMax','skillBuffTime','skillGuardTime','skillGuardFactor','skillRegenTime','skillRegenRate','firetailTime','rapidTrack'];
+      const keys = ['character','stats','statBonus','inventory','items','gold','weaponCopies','level','xp','xpNext','pendingLevels','upgradePicks','statDraftCount','upgradePityIV','levelChoices','levelChoiceRerolls','mechanics','mechanicCd','mechanicReady','mechanicCounters','shield','shieldTime','maxHp','hp','lastAttackBase','activeSkillCd','activeSkillCdMax','skillBuffTime','skillGuardTime','skillGuardFactor','skillRegenTime','skillRegenRate','firetailTime','rapidTrack','invuln','dashCd','traitCd'];
       const saved = { player: run.player };
       for (const k of keys) { saved[k] = run[k]; if (Object.prototype.hasOwnProperty.call(p2, k)) run[k] = p2[k]; }
       run.player = p2;
@@ -421,7 +424,8 @@
         mechanics: {}, mechanicCd: { backlash: 0, dash_nova: 0, firefly: 0 }, mechanicReady: { backlash: 0 },
         mechanicCounters: { echo: 0, cloudpiercer: 0, firefly: 0, overbloomAccum: 0, overbloomTick: 0 },
         shield: 0, shieldTime: 0, lastAttackBase: 8, activeSkillCd: 0, activeSkillCdMax: 0, skillBuffTime: 0, skillGuardTime: 0,
-        skillGuardFactor: 1, skillRegenTime: 0, skillRegenRate: 0, firetailTime: 0, rapidTrack: null, pendingWeapon: null, facing: -Math.PI / 2, aimAngle: -Math.PI / 2
+        skillGuardFactor: 1, skillRegenTime: 0, skillRegenRate: 0, firetailTime: 0, rapidTrack: null, pendingWeapon: null, facing: -Math.PI / 2, aimAngle: -Math.PI / 2,
+        invuln: 0, dashCd: 0, traitCd: 0, downed: false, downTimer: 0, reviveProgress: 0
       });
       const w = { uid: this.uid++, id: ch2.weapon, tier: 0, cd: .12, allyCd: .12, flash: 1, targetAngle: 0 };
       a.inventory.push(w); a.weaponCopies[ch2.weapon] = 1;
@@ -440,6 +444,15 @@
       const run = this.run, a = run && run.ally;
       if (!a) return;
       this.withActor(2, () => this.rollLevelChoices(!!isReroll));
+    }
+
+    castAllySkill() {
+      const run = this.run, a = run && run.ally;
+      if (!run || !a || a.downed || this.state !== 'wave' || !a.character || !a.character.skill) return false;
+      let ok = false;
+      this.withActor(2, () => { ok = this.castCharacterSkill(); });
+      if (ok) this.addFloatText(a.x, a.y - 54, `P2 · ${a.character.skill.name}`, a.character.skill.color || '#ffe28a', 20);
+      return ok;
     }
 
     openAllyLevelUp(returnTo) {
@@ -547,7 +560,7 @@
       p.x = W / 2; p.y = H / 2 + 18; p.vx = 0; p.vy = 0;
       p.dashTime = 0; p.trail = []; p.aimTime = 0; p.facing = -Math.PI / 2;
       p.aimAngle = -Math.PI / 2;
-      if (run.ally) { const a = run.ally; a.x = p.x + 72; a.y = p.y + 30; a.vx = 0; a.vy = 0; a.walkT = 0; a.aimTime = 0; a.facing = -Math.PI / 2; a.aimAngle = -Math.PI / 2; }
+      if (run.ally) { const a = run.ally; a.x = p.x + 72; a.y = p.y + 30; a.vx = 0; a.vy = 0; a.walkT = 0; a.aimTime = 0; a.facing = -Math.PI / 2; a.aimAngle = -Math.PI / 2; if (a.downed || !(a.hp > 0)) { a.downed = false; a.hp = Math.max(1, Math.ceil(a.maxHp * .5)); } a.downTimer = 0; a.reviveProgress = 0; a.invuln = 1.2; }
       if (run.ally && run.ally.inventory) run.ally.inventory.forEach(w => { w.allyCd = 0.25; w.flash = 0; w.cd = 0; });
       this.enemies = [];
       this.projectiles = [];
@@ -2326,6 +2339,8 @@
               this.damagePlayer(h.playerDmg, null);
               if (this.state !== 'wave') return;
             }
+            const a = run.ally;
+            if (a && !a.downed && Math.hypot(a.x - h.x, a.y - h.y) < h.r) this.damageAlly(h.playerDmg, null);
           }
         }
         if (h.t >= h.warn + h.dur) this.hazards.splice(i, 1);
@@ -2356,6 +2371,8 @@
       if (Math.hypot(p.x - h.x, p.y - h.y) < h.r - 2) {
         this.damagePlayer(h.playerDmg, null);
       }
+      const a = this.run && this.run.ally;
+      if (a && !a.downed && Math.hypot(a.x - h.x, a.y - h.y) < h.r - 2) this.damageAlly(h.playerDmg, null);
     }
 
     /* ---------------- 敌人生成 ---------------- */
@@ -2502,6 +2519,7 @@
         run.eliteSpawned++;
       }
       if (opts.hpScale) hp *= opts.hpScale;
+      if (run.mode === 'coop') { hp *= 1.4; dmg *= 1.15; }
       const spawnT = opts.spawnT == null ? 0.6 : opts.spawnT;
       const e = {
         uid: this.uid++, kind, def, name: opts.name ? (opts.elite ? `精英·${opts.name}` : opts.name) : (opts.elite ? `精英·${def.name}` : def.name),
@@ -2594,6 +2612,27 @@
     updateAlly(dt) {
       const run = this.run, a = run && run.ally;
       if (!a) return;
+      a.invuln = Math.max(0, (a.invuln || 0) - dt);
+      a.hitFlash = Math.max(0, (a.hitFlash || 0) - dt * 3.2);
+      a.skillBuffTime = Math.max(0, (a.skillBuffTime || 0) - dt);
+      a.skillGuardTime = Math.max(0, (a.skillGuardTime || 0) - dt);
+      a.activeSkillCd = Math.max(0, (a.activeSkillCd || 0) - dt);
+      a.traitCd = Math.max(0, (a.traitCd || 0) - dt);
+      a.firetailTime = Math.max(0, (a.firetailTime || 0) - dt);
+      a.lotusTime = Math.max(0, (a.lotusTime || 0) - dt);
+      if (a.downed) {
+        a.vx = 0; a.vy = 0;
+        a.downTimer = (a.downTimer || 0) + dt;
+        const near = Math.hypot(run.player.x - a.x, run.player.y - a.y) < 96;
+        if (near && !run.dead) {
+          a.reviveProgress = (a.reviveProgress || 0) + dt;
+          if (a.reviveProgress >= 2) this.reviveAlly(.35);
+        } else a.reviveProgress = 0;
+        if (a.downed && a.downTimer >= 15) this.reviveAlly(.35);
+        return;
+      }
+      if (a.hp > 0 && a.stats && a.stats.regen > 0) a.hp = Math.min(a.maxHp, a.hp + a.stats.regen * dt);
+      if (a.hp > 0 && a.lotusTime > 0) a.hp = Math.min(a.maxHp, a.hp + (a.maxHp * .015) * dt);
       const k = this.keys;
       let ix = 0, iy = 0;
       if (k.ArrowLeft) ix -= 1; if (k.ArrowRight) ix += 1; if (k.ArrowUp) iy -= 1; if (k.ArrowDown) iy += 1;
@@ -2602,7 +2641,10 @@
         if (d > 150) { ix = dx / d; iy = dy / d; }
       }
       const len = Math.hypot(ix, iy); if (len > 0) { ix /= len; iy /= len; }
-      const speed = 238 * Math.max(0.5, 1 + ((a.stats && a.stats.speed) || 0) / 100);
+      let speed = 238 * Math.max(0.5, 1 + ((a.stats && a.stats.speed) || 0) / 100);
+      const tr2 = a.character && a.character.trait;
+      if (tr2 && tr2.id === 'sunny' && a.hp >= a.maxHp * .7) speed *= 1.05;
+      if (tr2 && tr2.id === 'firetail') speed *= 1.06;
       const mk = Math.min(1, dt * 12);
       a.vx += (ix * speed - a.vx) * mk; a.vy += (iy * speed - a.vy) * mk;
       if (!len) { a.vx *= Math.pow(0.001, dt); a.vy *= Math.pow(0.001, dt); }
@@ -2629,9 +2671,97 @@
           a.aimAngle = angle; a.aimTime = .4;
           w.allyCd = Math.max(.08, nums.cd / this.weaponSpeedFactor(own)) * 1.12;
           w.flash = 1;
-          this.fireWeapon(def, w, target, range, nums, angle);
+          const controlled = !!(target.slowTime > 0 || target.frostTime > 0 || target.stun > 0 || target.rootTime > 0 || target.shellTime > 0);
+          const resin = !!(own.character && own.character.trait && own.character.trait.id === 'resin' && controlled);
+          if (resin) own.stats.damage = (own.stats.damage || 0) + 15;
+          try { this.fireWeapon(def, w, target, range, nums, angle); }
+          finally { if (resin) own.stats.damage = (own.stats.damage || 0) - 15; }
         }
       });
+    }
+
+    getCoopTarget(x, y) {
+      const run = this.run, p = run.player, a = run.ally;
+      if (!a || a.downed || run.mode !== 'coop') return p;
+      if (run.dead) return a;
+      const d1 = Math.hypot(p.x - x, p.y - y), d2 = Math.hypot(a.x - x, a.y - y);
+      return d2 < d1 ? a : p;
+    }
+
+    downAlly() {
+      const run = this.run, a = run && run.ally;
+      if (!a || a.downed) return;
+      a.hp = 0; a.downed = true; a.downTimer = 0; a.reviveProgress = 0; a.vx = 0; a.vy = 0;
+      this.addFxRing(a.x, a.y, 14, 74, .52, '#ffbf8a');
+      this.addFloatText(a.x, a.y - 42, 'P2 倒地', '#ffbf8a', 22);
+      if (this.cb.onBanner) this.cb.onBanner(`${a.character.name} 倒地`, 'P1 靠近2秒可唤醒 · 15秒后自行复苏', 'danger');
+      B.audio.sfx('lose');
+    }
+
+    reviveAlly(frac) {
+      const run = this.run, a = run && run.ally;
+      if (!a || !a.downed) return;
+      a.downed = false; a.downTimer = 0; a.reviveProgress = 0;
+      a.hp = Math.max(1, Math.ceil(a.maxHp * (frac == null ? .35 : frac)));
+      a.invuln = 2.4;
+      a.x = clamp(run.player.x + 64, ARENA.x + 38, ARENA.x + ARENA.w - 38);
+      a.y = clamp(run.player.y + 28, ARENA.y + 36, ARENA.y + ARENA.h - 36);
+      this.addFxRing(a.x, a.y, 12, 100, .56, '#baffd9');
+      this.addBurst(a.x, a.y, 16, '#baffd9', 170);
+      if (this.cb.onBanner) this.cb.onBanner('芽灵重燃', `${a.character.name} 已重新站起`, 'clear');
+      B.audio.sfx('levelup');
+    }
+
+    damageAlly(amount, source) {
+      const run = this.run, a = run && run.ally;
+      if (!run || !a || a.downed || run.dead || this.state !== 'wave' || a.invuln > 0) return false;
+      if (source && this.eProjectiles && this.eProjectiles.includes(source) && a.inventory) {
+        const shield = a.inventory.find(w => w.id === 'mirror_shield');
+        if (shield) amount *= Math.max(.62, .82 - (shield.tier || 0) * .05);
+      }
+      const dodgeBonus = (a.character && a.character.skill && a.character.skill.id === 'ying' && (a.skillBuffTime || 0) > 0) ? .35 : 0;
+      const dodge = Math.min(.75, (a.stats.dodge || 0) / 100 + dodgeBonus);
+      if (Math.random() < dodge) {
+        a.invuln = .3; a.firetailTime = 2;
+        this.addFloatText(a.x, a.y - 34, '闪避', '#cfdbff', 24);
+        this.addFxRing(a.x, a.y, 16, 44, .25, '#cfdbff');
+        return false;
+      }
+      let armor = a.stats.armor || 0;
+      if (a.character && a.character.trait && a.character.trait.id === 'ironhide') {
+        armor += Math.min(6, Math.floor(Math.max(0, 1 - a.hp / Math.max(1, a.maxHp)) / .2) * 2);
+      }
+      const reduction = Math.min(.75, Math.max(0, armor) / (Math.max(0, armor) + 28));
+      let dmg = Math.max(1, Math.round(amount * (1 - reduction)));
+      if ((a.skillGuardTime || 0) > 0) dmg = Math.max(1, Math.round(dmg * (a.skillGuardFactor || 1)));
+      let absorbed = 0;
+      if (a.shield > 0) {
+        absorbed = Math.min(a.shield, dmg); a.shield = Math.max(0, a.shield - absorbed); dmg -= absorbed;
+        if (absorbed > 0) this.addFloatText(a.x, a.y - 34, `P2 护膜 -${B.fmtHp(absorbed)}`, '#bff4ff', 19);
+        if (a.shield <= 0) { a.shield = 0; a.shieldTime = 0; }
+      }
+      if (dmg <= 0) { a.invuln = .7; return true; }
+      a.hp -= dmg; a.invuln = .7; a.hitFlash = 1;
+      this.shake = Math.max(this.shake, 7);
+      this.addFloatText(a.x + rand(-6, 6), a.y - 34, `-${B.fmtHp(dmg)}`, '#ff90a5', 24);
+      this.addBurst(a.x, a.y - 4, 6, '#ff7f98', 130);
+      B.audio.sfx('hurt');
+      if (a.hp > 0 && a.character && a.character.trait && a.character.trait.id === 'lotus' && (a.traitCd || 0) <= 0) {
+        a.traitCd = 8; a.lotusTime = 3;
+        this.addFxRing(a.x, a.y, 14, 140, .5, '#b9f6e1');
+        this.addFloatText(a.x, a.y - 54, 'P2 莲叶泽', '#b9f6e1', 19);
+      }
+      if (a.hp <= 0) {
+        const ember = a.items.indexOf('revive_ember');
+        if (ember >= 0) {
+          a.items.splice(ember, 1);
+          this.withActor(2, () => this.recalcStats(false));
+          a.hp = Math.max(1, Math.ceil(a.maxHp * .4)); a.invuln = 2.2;
+          this.addFxRing(a.x, a.y, 20, 180, .8, '#ffb469');
+          if (this.cb.onBanner) this.cb.onBanner('P2 回生火种', '余烬重燃 · P2 以 40% 生命重生', 'clear');
+        } else this.downAlly();
+      }
+      return true;
     }
 
     nearestEnemyInAim(p, range, aimAngle, cone) {
@@ -4525,12 +4655,18 @@
           this.damagePlayer(e.dmg, e);
           if (run.dead || this.state !== 'wave') break;
         }
+        const ally = run.ally;
+        if (ally && !ally.downed) {
+          const adx = ally.x - e.x, ady = ally.y - e.y;
+          const arr = e.r * (e.boss ? .64 : .76) + ally.r;
+          if (adx * adx + ady * ady < arr * arr) this.damageAlly(e.dmg, e);
+        }
       }
     }
 
     updateEliteAffix(e, dt) {
       if (!e.elite || !e.affix || e.affix === 'armored' || e.affix === 'gale') return;
-      const run = this.run, p = run.player;
+      const run = this.run, p = this.getCoopTarget(e.x, e.y);
       e.affixCd = (e.affixCd == null ? 3 : e.affixCd) - dt;
       if (e.affix === 'blight' && e.affixCd <= 0) {
         e.affixCd = 4;
@@ -4553,7 +4689,7 @@
     }
 
     updateEnemyAbilities(e, dt) {
-      const run = this.run, p = run.player;
+      const run = this.run, p = this.getCoopTarget(e.x, e.y);
       this.updateEliteAffix(e, dt);
       if (e.ability === 'burrow') {
         e.burrowCd = (e.burrowCd == null ? rand(2.6, 4.2) : e.burrowCd) - dt;
@@ -4651,7 +4787,7 @@
     }
 
     updateEnemyMovement(e, dt) {
-      const run = this.run, p = run.player;
+      const run = this.run, p = this.getCoopTarget(e.x, e.y);
       const dx = p.x - e.x, dy = p.y - e.y;
       const dist = Math.hypot(dx, dy) || 1;
       const slow = e.slowTime > 0 ? e.slowFactor : 1;
@@ -4723,7 +4859,7 @@
     }
 
     updateBoss(e, dt) {
-      const run = this.run, p = run.player;
+      const run = this.run, p = this.getCoopTarget(e.x, e.y);
       const rate = B.enemyRateMult(run.wave);
       const dx = p.x - e.x, dy = p.y - e.y;
       const dist = Math.hypot(dx, dy) || 1;
@@ -4801,7 +4937,7 @@
     }
 
     bossCast(e) {
-      const run = this.run, p = run.player;
+      const run = this.run, p = this.getCoopTarget(e.x, e.y);
       const ang = Math.atan2(p.y - e.y, p.x - e.x);
       const color = e.def.color;
       const dmg = e.dmg * 0.5;
@@ -4899,12 +5035,23 @@
           this.eProjectiles.splice(i, 1);
           continue;
         }
+        let hitP1 = false;
         if (this.run.invuln <= 0) {
           const dx = p.x - b.x, dy = p.y - b.y, rr = p.r + b.r - 2;
           if (dx * dx + dy * dy < rr * rr) {
+            hitP1 = true;
             this.damagePlayer(b.dmg, b);
             this.eProjectiles.splice(i, 1);
             if (this.run.dead || this.state !== 'wave') return;
+          }
+        }
+        const ally = this.run.ally;
+        if (!hitP1 && ally && !ally.downed && (this.run.mode === 'coop') && (ally.invuln || 0) <= 0) {
+          const adx = ally.x - b.x, ady = ally.y - b.y, arr = ally.r + b.r - 2;
+          if (adx * adx + ady * ady < arr * arr) {
+            this.damageAlly(b.dmg, b);
+            this.eProjectiles.splice(i, 1);
+            if (this.state !== 'wave') return;
           }
         }
       }
@@ -5011,6 +5158,15 @@
           if (this.cb.onBanner) this.cb.onBanner('灵种庇护', '灵种献出 6% 生命 · 芽斗士以 50% 生命重燃（每波一次）', 'clear');
           this.damageGuardCore(Math.ceil(run.guard.core.maxHp * 0.06), null);
           B.audio.sfx('levelup');
+          return true;
+        }
+        if (run.mode === 'coop' && run.ally && !run.ally.downed) {
+          // v4.19 本地双人：P2 尚能动时会挡下致命伤害并倒地，给 P1 一次续战机会。
+          run.hp = Math.max(1, Math.ceil(run.maxHp * .35));
+          run.invuln = 2.4;
+          this.downAlly();
+          this.addFxRing(p.x, p.y, 20, 120, .55, '#fff0a8');
+          if (this.cb.onBanner) this.cb.onBanner('P2 献身护主', 'P1 以 35% 生命继续 · P2 倒地，可靠近唤醒或等15秒复苏', 'danger');
           return true;
         }
         run.hp = 0;

@@ -462,7 +462,7 @@
       this.ui.diffDesc.textContent = d.desc;
       this.ui.mapDesc.textContent = guard
         ? '守住灵种与三道防线十五波。拾取灵晶，在整备中升级防线、修复或建造防护塔；战斗中只能依靠已有防线与塔。'
-        : `${m.desc} ${m.modsText}。${endless ? '无尽试炼：没有终点波次，20波后每5波循环域主、每10波终焉首领，越深敌人越强。' : ''}${coop ? '本地双人：P1 用 WASD/空格/F；P2 用方向键走位并自动协攻；P2 有独立角色、灵砂钱包、升级三选一与商店装备（商店顶部切换 P1/P2）。合作模式使用 2D 俯视。' : ''}`;
+        : `${m.desc} ${m.modsText}。${endless ? '无尽试炼：没有终点波次，20波后每5波循环域主、每10波终焉首领，越深敌人越强。' : ''}${coop ? '本地双人：P1 用 WASD/空格/F；P2 用方向键走位、Enter/Numpad0 放专属技能并自动协攻。P2 有独立生命/倒地救援、角色、灵砂钱包、升级三选一与商店装备（商店顶部切换 P1/P2）。合作模式使用 2D 俯视。' : ''}`;
       const p2panel = document.getElementById('coop-p2-panel');
       if (p2panel) {
         p2panel.classList.toggle('hidden', !coop);
@@ -1249,6 +1249,23 @@
     updateHud(game) {
       const run = game.run;
       if (!run || game.state === 'home' || game.state === 'end') return;
+      const p2box = document.getElementById('hud-p2');
+      if (p2box) {
+        const a = run.ally, show = run.mode === 'coop' && a;
+        p2box.classList.toggle('hidden', !show);
+        if (show) {
+          p2box.classList.toggle('downed', !!a.downed);
+          const nm = document.getElementById('hud-p2-name'), lv = document.getElementById('hud-p2-level'), st = document.getElementById('hud-p2-state');
+          const hpFill = document.getElementById('hud-p2-hp-fill'), hpTxt = document.getElementById('hud-p2-hp-text'), xpFill = document.getElementById('hud-p2-xp-fill'), xpTxt = document.getElementById('hud-p2-xp-text');
+          if (nm) nm.textContent = `P2 · ${a.character ? a.character.name : '芽灵'}`;
+          if (lv) lv.textContent = `Lv.${a.level || 1}`;
+          if (st) st.textContent = a.downed ? `倒地 ${Math.max(0, 15 - (a.downTimer || 0)).toFixed(1)}s · 靠近唤醒` : (a.activeSkillCd > 0 ? `Enter技能 ${a.activeSkillCd.toFixed(1)}s` : 'Enter技能 · 就绪');
+          if (hpFill) hpFill.style.width = Math.max(0, Math.min(100, (a.hp || 0) / Math.max(1, a.maxHp || 1) * 100)).toFixed(1) + '%';
+          if (hpTxt) hpTxt.textContent = `${B.fmtHp(a.hp || 0)} / ${B.fmtHp(a.maxHp || 1)}`;
+          if (xpFill) xpFill.style.width = Math.max(0, Math.min(100, (a.xp || 0) / Math.max(1, a.xpNext || 1) * 100)).toFixed(1) + '%';
+          if (xpTxt) xpTxt.textContent = `灵光 ${Math.floor(a.xp || 0)} / ${a.xpNext || '?'}`;
+        }
+      }
       const c = this._hud;
       if (!c.hpPct) c.hpPct = -1;
       const hpPct = Math.max(0, Math.min(100, run.hp / run.maxHp * 100));

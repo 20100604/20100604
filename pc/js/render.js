@@ -1478,7 +1478,7 @@
       const moving = Math.hypot(a.vx, a.vy) > 16;
       const bob = moving ? Math.sin(a.walkT * TAU * 3.2) * 1.6 : Math.sin(this.time * 2.1 + 1.3) * .8;
       g.save();
-      g.globalAlpha = .92;
+      g.globalAlpha = a.downed ? .48 : .92;
       g.strokeStyle = 'rgba(255,225,154,.32)'; g.lineWidth = 2;
       g.beginPath(); g.arc(a.x, a.y + 8, 24 + Math.sin(this.time * 2.5) * 2, 0, TAU); g.stroke();
       const aim = a.aimTime > 0 ? a.aimAngle : a.facing;
@@ -1487,12 +1487,22 @@
       if (held2) this.drawHeldWeapon(g, a, held2, aim, wt);
       g.globalCompositeOperation = 'source-over'; g.textAlign = 'center'; g.textBaseline = 'middle';
       const held2Def = held2 && B.WEAPON_BY_ID[held2.id];
-      const label = `P2 · ${held2Def ? held2Def.name : '芽灵'} · ✦${a.gold || 0}`;
+      const hpHtml = B.fmtHp(a.hp == null ? a.maxHp : a.hp) + '/' + B.fmtHp(a.maxHp || 1);
+      const label = a.downed ? `P2 倒地 · ${Math.max(0, 15 - (a.downTimer || 0)).toFixed(1)}s` : `P2 · ${held2Def ? held2Def.name : '芽灵'} · ♥${hpHtml} · ✦${a.gold || 0}`;
       g.font = '900 11px "Microsoft YaHei", sans-serif';
       const lw = Math.max(78, Math.ceil(g.measureText(label).width) + 16);
       g.fillStyle = 'rgba(5,22,21,.85)';
-      g.beginPath(); g.roundRect ? g.roundRect(a.x - lw / 2, a.y - 48, lw, 20, 8) : g.rect(a.x - lw / 2, a.y - 48, lw, 20); g.fill();
-      g.fillStyle = '#ffe29a'; g.fillText(label, a.x, a.y - 38);
+      g.beginPath(); g.roundRect ? g.roundRect(a.x - lw / 2, a.y - 57, lw, 20, 8) : g.rect(a.x - lw / 2, a.y - 57, lw, 20); g.fill();
+      g.fillStyle = a.downed ? '#ffbf8a' : '#ffe29a'; g.fillText(label, a.x, a.y - 47);
+      if (!a.downed) {
+        const bw = 72, bx = a.x - bw / 2, by = a.y - 33, frac = clamp((a.hp || 0) / Math.max(1, a.maxHp || 1), 0, 1);
+        g.fillStyle = 'rgba(5,22,21,.8)'; g.fillRect(bx - 1, by - 1, bw + 2, 6);
+        g.fillStyle = frac < .35 ? '#ff819a' : '#8cf0ba'; g.fillRect(bx, by, bw * frac, 4);
+      } else if ((a.reviveProgress || 0) > 0) {
+        const bw = 72, bx = a.x - bw / 2, by = a.y - 33;
+        g.fillStyle = 'rgba(5,22,21,.8)'; g.fillRect(bx - 1, by - 1, bw + 2, 6);
+        g.fillStyle = '#ffe29a'; g.fillRect(bx, by, bw * clamp((a.reviveProgress || 0) / 2, 0, 1), 4);
+      }
       g.restore();
     },
 

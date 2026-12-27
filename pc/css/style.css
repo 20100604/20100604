@@ -1447,3 +1447,12 @@ kbd {
 .shop-owner-tab { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; border: 1px solid rgba(165,228,201,.16); background: rgba(255,255,255,.035); color: #9fc6b6; border-radius: 10px; padding: 5px 10px; font: inherit; font-size: 11px; font-weight: 800; cursor: pointer; }
 .shop-owner-tab b { color: #ffe29a; font-size: 12px; }
 .shop-owner-tab.active { border-color: #ffe29a; color: #fff8d7; background: rgba(255,225,154,.11); }
+
+/* v4.19 P2 独立战斗HUD */
+.hud-p2 { position: fixed; left: 26px; top: 112px; z-index: 60; width: 330px; padding: 7px 11px 8px; border-radius: 14px; pointer-events: none; }
+.hud-p2.hidden { display: none; }
+.hud-p2-head { display: flex; align-items: baseline; gap: 6px; margin-bottom: 4px; }
+.hud-p2-head b { font-size: 14px; color: #ffe29a; }
+.hud-p2-head span { font-size: 11px; color: #bce8d6; }
+.hud-p2-head em { margin-left: auto; font-style: normal; font-size: 9px; color: #85ae9f; }
+.hud-p2.downed { border-color: rgba(255,145,120,.5); }
