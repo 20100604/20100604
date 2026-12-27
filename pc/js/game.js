@@ -399,7 +399,7 @@
     withActor(owner, fn) {
       const run = this.run, p2 = run && run.ally;
       if (owner !== 2 || !p2 || this._actorOwner === 2) return fn();
-      const keys = ['character','stats','statBonus','inventory','items','gold','weaponCopies','level','xp','xpNext','pendingLevels','upgradePicks','statDraftCount','upgradePityIV','levelChoices','levelChoiceRerolls','mechanics','mechanicCd','mechanicReady','mechanicCounters','shield','shieldTime','maxHp','hp','lastAttackBase','activeSkillCd','activeSkillCdMax','skillBuffTime','skillGuardTime','skillGuardFactor','skillRegenTime','skillRegenRate','firetailTime','rapidTrack','invuln','dashCd','traitCd'];
+      const keys = ['character','stats','statBonus','inventory','items','gold','weaponCopies','level','xp','xpNext','pendingLevels','upgradePicks','statDraftCount','upgradePityIV','levelChoices','levelChoiceRerolls','mechanics','mechanicCd','mechanicReady','mechanicCounters','shield','shieldTime','maxHp','hp','lastAttackBase','activeSkillCd','activeSkillCdMax','skillBuffTime','skillGuardTime','skillGuardFactor','skillRegenTime','skillRegenRate','firetailTime','rapidTrack','invuln','dashCd','traitCd','summons','summonCd'];
       const saved = { player: run.player };
       for (const k of keys) { saved[k] = run[k]; if (Object.prototype.hasOwnProperty.call(p2, k)) run[k] = p2[k]; }
       run.player = p2;
@@ -425,7 +425,8 @@
         mechanicCounters: { echo: 0, cloudpiercer: 0, firefly: 0, overbloomAccum: 0, overbloomTick: 0 },
         shield: 0, shieldTime: 0, lastAttackBase: 8, activeSkillCd: 0, activeSkillCdMax: 0, skillBuffTime: 0, skillGuardTime: 0,
         skillGuardFactor: 1, skillRegenTime: 0, skillRegenRate: 0, firetailTime: 0, rapidTrack: null, pendingWeapon: null, facing: -Math.PI / 2, aimAngle: -Math.PI / 2,
-        invuln: 0, dashCd: 0, traitCd: 0, downed: false, downTimer: 0, reviveProgress: 0
+        invuln: 0, dashCd: 0, traitCd: 0, downed: false, downTimer: 0, reviveProgress: 0,
+        summons: [], summonCd: 0.8
       });
       const w = { uid: this.uid++, id: ch2.weapon, tier: 0, cd: .12, allyCd: .12, flash: 1, targetAngle: 0 };
       a.inventory.push(w); a.weaponCopies[ch2.weapon] = 1;
@@ -2620,6 +2621,7 @@
       a.traitCd = Math.max(0, (a.traitCd || 0) - dt);
       a.firetailTime = Math.max(0, (a.firetailTime || 0) - dt);
       a.lotusTime = Math.max(0, (a.lotusTime || 0) - dt);
+      if (a.mechanicCd) for (const k of ['backlash', 'dash_nova', 'firefly', 'sporefeed', 'thundercharge', 'school_blade', 'school_blast', 'school_element', 'school_blunt']) a.mechanicCd[k] = Math.max(0, (a.mechanicCd[k] || 0) - dt);
       if (a.downed) {
         a.vx = 0; a.vy = 0;
         a.downTimer = (a.downTimer || 0) + dt;
@@ -3369,6 +3371,7 @@
     /* ---------------- v4 新武器 / 角色特性的额外状态 ---------------- */
     updateWaveExtras(dt) {
       this.updateSummons(dt);
+      if (this.run && this.run.ally && !this.run.ally.downed) this.withActor(2, () => this.updateSummons(dt));
       this.updateMines(dt);
       // 莲丝：目标死亡、离开或时间耗尽就断开。
       for (let i = this.tethers.length - 1; i >= 0; i--) {
@@ -3474,12 +3477,22 @@
       }
     }
 
+    projectileOwned(pr, fn) {
+      if (pr && pr.owner === 2 && this._actorOwner !== 2) return this.withActor(2, fn);
+      return fn();
+    }
+
+    explodeAreaOwned(pr, ...args) {
+      if (pr && pr.owner === 2 && this._actorOwner !== 2) return this.withActor(2, () => this.explodeArea(...args));
+      return this.explodeArea(...args);
+    }
+
     spawnProjectile(o) {
       const p = Object.assign({
         x: 0, y: 0, vx: 0, vy: 0, angle: 0, speed: 600, radius: 6, damage: 1,
         critChance: 0.05, critMult: 1.5, pierce: 0, knockback: 0, bounce: 0,
         bounces: 0, color: '#fff', kind: 'star', life: 1, hitSet: new Set(),
-        speedCur: 0, dead: false, weaponId: '', fresh: 0.04
+        speedCur: 0, dead: false, weaponId: '', fresh: 0.04, owner: this._actorOwner === 2 ? 2 : 1
       }, o);
       if (!p.speedCur) p.speedCur = p.speed || 600;
       if (!p.vx && !p.vy && p.kind !== 'lob') {
@@ -3503,7 +3516,7 @@
           pr.y = lerp(pr.sy, pr.ty, k);
           pr.z = Math.sin(Math.PI * k) * pr.arcH;
           if (pr.t >= pr.dur) {
-            this.resolveLob(pr);
+            this.projectileOwned(pr, () => this.resolveLob(pr));
             pr.dead = true;
           }
         } else {
@@ -3548,7 +3561,7 @@
           }
           if (pr.x < ARENA.x - 60 || pr.x > ARENA.x + ARENA.w + 60 || pr.y < ARENA.y - 60 || pr.y > ARENA.y + ARENA.h + 60) {
             if (pr.kind === 'tumble') {
-              this.explodeArea(pr.x, pr.y, pr.splash || 90, pr.damage * (pr.splashRate || 0.6), {
+              this.explodeAreaOwned(pr, pr.x, pr.y, pr.splash || 90, pr.damage * (pr.splashRate || 0.6), {
                 color: pr.color, weaponId: pr.weaponId, mechanicDerived: true, noCrit: true, noLifesteal: true
               });
             }
@@ -3560,7 +3573,7 @@
             this.fx.push({ type: 'ring', x: pr.x, y: pr.y, r0: 4, r1: 22, life: 0.18, maxLife: 0.18, color: pr.color || '#e8fff5' });
             this.damageObstacle(hitCover, Math.max(0.6, pr.damage * 0.28), '你');
             if (pr.kind === 'tumble') {
-              this.explodeArea(pr.x, pr.y, pr.splash || 90, pr.damage * (pr.splashRate || 0.6), {
+              this.explodeAreaOwned(pr, pr.x, pr.y, pr.splash || 90, pr.damage * (pr.splashRate || 0.6), {
                 color: pr.color, weaponId: pr.weaponId, mechanicDerived: true, noCrit: true, noLifesteal: true
               });
             }
@@ -3568,7 +3581,7 @@
           }
           if (!pr.dead) this.checkProjectileHits(pr);
           if (!pr.dead && pr.kind === 'tumble' && pr.travel >= (pr.maxRange || 520)) {
-            this.explodeArea(pr.x, pr.y, pr.splash || 90, pr.damage * (pr.splashRate || 0.6), {
+            this.explodeAreaOwned(pr, pr.x, pr.y, pr.splash || 90, pr.damage * (pr.splashRate || 0.6), {
               color: pr.color, weaponId: pr.weaponId, mechanicDerived: true, noCrit: true, noLifesteal: true
             });
             this.addFxRing(pr.x, pr.y, 8, pr.splash || 90, 0.34, '#d8f08b');
@@ -3576,12 +3589,12 @@
           }
           if (pr.life <= 0 && !pr.dead) {
             if (pr.kind === 'fireball') {
-              this.explodeArea(pr.x, pr.y, pr.splash, pr.damage, {
+              this.explodeAreaOwned(pr, pr.x, pr.y, pr.splash, pr.damage, {
                 critChance: pr.critChance, critMult: pr.critMult, knockback: 20,
                 color: '#ffe276', weaponId: pr.weaponId
               });
             } else if (pr.kind === 'void') {
-              this.resolveVoid(pr);
+              this.projectileOwned(pr, () => this.resolveVoid(pr));
             }
             pr.dead = true;
           }
@@ -3611,6 +3624,7 @@
     }
 
     onProjectileHit(pr, e, dx, dy) {
+      if (pr.owner === 2 && this._actorOwner !== 2) return this.withActor(2, () => this.onProjectileHit(pr, e, dx, dy));
       const len = Math.hypot(dx, dy) || 1;
       const nx = dx / len, ny = dy / len;
       let hitDamage = pr.damage;
@@ -3680,7 +3694,7 @@
         return;
       }
       if (pr.kind === 'fireball') {
-        this.explodeArea(pr.x, pr.y, pr.splash || 52, pr.damage, {
+        this.explodeAreaOwned(pr, pr.x, pr.y, pr.splash || 52, pr.damage, {
           critChance: pr.critChance, critMult: pr.critMult, excludeUid: e.uid,
           knockback: 20, color: '#ffe276', weaponId: pr.weaponId
         });
@@ -3689,7 +3703,7 @@
       }
       if (pr.kind === 'void') {
         pr.excludeUid = e.uid;
-        this.resolveVoid(pr);
+        this.projectileOwned(pr, () => this.resolveVoid(pr));
         pr.dead = true;
         return;
       }

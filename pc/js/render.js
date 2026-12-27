@@ -876,6 +876,7 @@
       if (run.ally) this.drawAlly(g, wt);
       if (heroHidden) this.drawHeroOcclusionHint(g, run.player, run.character.palette, wt);
       this.drawSummons(g, wt);
+      if (run.ally && run.ally.summons && run.ally.summons.length) this.drawSummons(g, wt, run.ally.summons);
       this.drawV4Links(g, wt);
 
       // 弹幕
@@ -1152,10 +1153,11 @@
       }
     },
 
-    drawSummons(g, wt) {
+    drawSummons(g, wt, list) {
       const run = this.run;
-      if (!run || !run.summons || !run.summons.length) return;
-      for (const s of run.summons) {
+      const summons = list || (run && run.summons);
+      if (!summons || !summons.length) return;
+      for (const s of summons) {
         const fade = Math.min(1, s.life / 0.6);
         const bob = Math.sin(s.phase * 2.2) * 3;
         g.save(); g.globalAlpha = fade;

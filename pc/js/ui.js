@@ -1739,6 +1739,12 @@
         ['冒险用时', fmtTime(run.timePlayed), ''],
         ['探索世界', mapDef.name, `· ${run.difficulty.name}`]
       ];
+      if (!guard && run.mode === 'coop' && run.ally) {
+        const a = run.ally;
+        stats.push(['P2 同行芽灵', `${a.character.name} · Lv.${a.level}`, '']);
+        stats.push(['P2 独立灵砂', fmtNum(a.gold || 0), '']);
+        stats.push(['P2 装备', `${(a.inventory || []).length} 武器`, `${(a.items || []).length} 奇物`]);
+      }
       u.endStats.innerHTML = stats.map(([label, value, unit]) => `
         <div class="end-stat"><span>${label}</span><strong>${value}<small>${unit}</small></strong></div>`).join('');
     }
