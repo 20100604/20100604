@@ -311,6 +311,10 @@
       this.sun.position.set(-8, 13, 7); this.scene.add(this.sun);
       this.rim = new THREE.DirectionalLight(0x6fe9d2, 0.55);
       this.rim.position.set(11, 5, -12); this.scene.add(this.rim);
+      // 参考图的手持武器有温润的月光高光：给第一人称武器加一盏短距离近景补光。
+      this.viewFill = new THREE.PointLight(0xffe8bd, .55, 2.8);
+      this.viewFill.position.set(.15, .02, .15);
+      this.camera.add(this.viewFill);
       this.worldGroup = new THREE.Group();
       this.dynamicGroup = new THREE.Group();
       this.scene.add(this.worldGroup, this.dynamicGroup);
@@ -420,6 +424,7 @@
         this.worldGroup.add(chunk);
       }
       this.addWorldScenery(biome, pal);
+      this.addWorldAtmosphere(biome, pal);
       // 边界微光
       const borderPts = [
         X3(ARENA.x), 0.035, Z3(ARENA.y), X3(ARENA.x + ARENA.w), 0.035, Z3(ARENA.y),
@@ -526,6 +531,57 @@
           const [x, y] = flowers[i], s = .55 + rng() * .8;
           d.position.set(X3(x), 0.16 + rng() * .05, Z3(y)); d.rotation.set(0, rng() * TAU, 0); d.scale.set(s, s * .8, s);
         }, pal.firefly || '#ffe48c');
+      }
+    }
+
+    addWorldAtmosphere(biome, pal) {
+      // v4.20 参考“月光林间写实”图：大月亮、体积月光、星点、水光和花草层次。
+      const glow = pal.glow || '#b6f5df';
+      const coolMoon = biome === 'grove' || biome === 'sky';
+      const moonColor = coolMoon ? '#ded0ff' : '#fff3c4';
+      const moonAt = [8.2, 12.8, -25];
+      const haloMat = basicMat(coolMoon ? '#bca4ff' : '#ffe5a8', .065, true); haloMat.fog = false;
+      const moonMat = basicMat(moonColor, .96); moonMat.fog = false;
+      const halo = mesh(new THREE.SphereGeometry(2.55, 20, 14), haloMat, moonAt[0], moonAt[1], moonAt[2], 1, 1, 1);
+      const moon = mesh(new THREE.SphereGeometry(1.38, 24, 16), moonMat, moonAt[0], moonAt[1], moonAt[2], 1, 1, 1);
+      this.worldGroup.add(halo, moon);
+      const beamMat = basicMat(coolMoon ? '#cdb9ff' : '#b6f3dd', .027, true); beamMat.fog = false; beamMat.side = THREE.DoubleSide;
+      const beam = mesh(new THREE.CylinderGeometry(.42, 4.8, 19, 22, 1, true), beamMat, 3.4, 6.2, -8.5, 1, 1, 1);
+      beam.rotation.z = -.30; beam.rotation.x = .18; beam.renderOrder = 1;
+      this.worldGroup.add(beam);
+      const starGeo = new THREE.BufferGeometry(); const starPos = [];
+      const sr = (seed => { let a = seed >>> 0; return () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; }; })(biome.length * 913 + 27);
+      for (let i = 0; i < 105; i++) starPos.push((sr() - .5) * 62, 4.8 + sr() * 13, -22 - sr() * 20);
+      starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
+      const starMat = new THREE.PointsMaterial({ size: .11, map: this.glowTexture, color: coolMoon ? '#d5ccff' : '#fff2c8', transparent: true, opacity: .72, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true, fog: false });
+      const stars = new THREE.Points(starGeo, starMat); stars.frustumCulled = false;
+      this.worldGroup.add(stars);
+      // 潮湿地面的椭圆反光与小水洼（贴地、加色、不写深度）。
+      const puddleMat = basicMat(biome === 'ember' ? '#ffbd82' : (coolMoon ? '#c4b4ff' : '#a8e9db'), .07, true);
+      for (let i = 0; i < 12; i++) {
+        const px = ARENA.x + 110 + ((i * 431) % 1230), py = ARENA.y + 90 + ((i * 277 + 180) % 630);
+        if (Math.hypot(px - W / 2, py - H / 2) < 125) continue;
+        const p = mesh(new THREE.CircleGeometry(1, 16), puddleMat, X3(px), .028, Z3(py), 1.2 + (i % 4) * .45, .42 + (i % 3) * .12, 1);
+        p.rotation.x = -Math.PI / 2; this.worldGroup.add(p);
+      }
+      // 高草/蕨叶簇：单 draw call 的实例化装饰，靠近掩体但避开碰撞圆心。
+      if (biome === 'meadow' || biome === 'grove') {
+        const count = this.settings.quality === 'low' ? 60 : 150;
+        const grassMat = lamMat(biome === 'grove' ? '#5baf9a' : '#76c58a');
+        const grassGeo = new THREE.ConeGeometry(.045, .62, 4);
+        const grass = new THREE.InstancedMesh(grassGeo, grassMat, count);
+        const dm = new THREE.Object3D(); let placed = 0, guard = 0;
+        while (placed < count && guard++ < count * 10) {
+          const x = ARENA.x + 28 + sr() * (ARENA.w - 56), y = ARENA.y + 28 + sr() * (ARENA.h - 56);
+          let blocked = false;
+          for (const o of this.game.obstacles) { if (!o.dead && Math.hypot(x - o.x, y - o.y) < o.r + 8) { blocked = true; break; } }
+          if (blocked || Math.hypot(x - W / 2, y - H / 2) < 46) continue;
+          const sc = .65 + sr() * .85;
+          dm.position.set(X3(x), .31 * sc, Z3(y)); dm.rotation.set((sr() - .5) * .28, sr() * TAU, (sr() - .5) * .36); dm.scale.set(sc, sc, sc); dm.updateMatrix();
+          grass.setMatrixAt(placed++, dm.matrix);
+        }
+        grass.count = placed; grass.instanceMatrix.needsUpdate = true; grass.frustumCulled = false;
+        this.worldGroup.add(grass);
       }
     }
 
