@@ -192,7 +192,7 @@
         this.targetPitch = clamp(this.targetPitch - (ev.movementY || 0) * sens * (this.settings.invertY ? -1 : 1), -1.4, 1.4);
       });
       this.canvas.addEventListener('mousedown', ev => { if (ev.button === 2 && this.active && this.effectiveLookMode() === 'drag') { this.rightDown = true; ev.preventDefault(); } });
-      this.canvas.addEventListener('mousedown', ev => { if (ev.button === 0 && this.active && this.game.state === 'wave') { this.manualFireHeld = true; ev.preventDefault(); } });
+      this.canvas.addEventListener('mousedown', ev => { if (ev.button === 0 && this.active && this.game.state === 'wave') { this.manualFireHeld = true; this.manualFirePulseUntil = performance.now() + 180; ev.preventDefault(); } });
       window.addEventListener('mouseup', ev => { if (ev.button === 2) this.rightDown = false; if (ev.button === 0) this.manualFireHeld = false; });
       this.canvas.addEventListener('contextmenu', ev => { if (this.active && this.effectiveLookMode() === 'drag') ev.preventDefault(); });
       document.addEventListener('mouseleave', () => { this.lookInside = false; });
@@ -593,6 +593,36 @@
       } else {
         add(mesh(new THREE.DodecahedronGeometry(R, 0), lamMat(main), 0, R * 0.6, 0));
       }
+      // v4.16 地图白模精修：掩体的底脚、环带、背光/附加构件，不参与碰撞与2D判定。
+      if (type === 'giant_mushroom' || type === 'glow_shroom') {
+        add(mesh(new THREE.TorusGeometry(R * .34, R * .07, 5, 14), lamMat(pal.stone || '#807b6d'), 0, R * .07, 0)).rotation.x = Math.PI / 2;
+        add(mesh(new THREE.TorusGeometry(R * .86, R * .045, 4, 16), basicMat(type === 'glow_shroom' ? '#b8efff' : '#ffe8a6', .55), 0, R * 1.99, 0)).rotation.x = Math.PI / 2;
+        for (let i = 0; i < 3; i++) add(mesh(new THREE.SphereGeometry(R * .09, 5, 4), basicMat('#fff4c0', .85), Math.cos(i * 2.1) * R * .85, R * 1.86, Math.sin(i * 2.1) * R * .6));
+      } else if (type === 'mossy_rock') {
+        for (let i = 0; i < 3; i++) add(mesh(new THREE.DodecahedronGeometry(R * (i ? .22 : .3), 0), lamMat(pal.moss || main), R * (i - 1) * .95, R * .16, R * (i === 1 ? .55 : .28)));
+        add(mesh(new THREE.TorusGeometry(R * .78, R * .05, 4, 12), lamMat('#608b6c'), 0, R * .16, 0, 1, .36, 1)).rotation.x = Math.PI / 2;
+      } else if (type === 'hollow_log' || type === 'charred_stump') {
+        for (let i = 0; i < 3; i++) add(mesh(new THREE.SphereGeometry(R * .16, 6, 4), lamMat(i % 2 ? '#8dbf88' : '#b5d99f'), R * (i * .7 - .65), R * (1.08 + (i === 1 ? .15 : 0)), R * (i === 1 ? -.24 : -.08)));
+        add(mesh(new THREE.TorusGeometry(R * .4, R * .035, 4, 10), lamMat('#6c5942'), -R * 1.2, R * .57, 0)).rotation.y = Math.PI / 2;
+      } else if (type === 'crystal_cluster') {
+        add(mesh(new THREE.SphereGeometry(R * .19, 7, 5), basicMat(pal.glow || main, .8, true), 0, R * 1.3, 0));
+        for (let i = 0; i < 3; i++) add(mesh(new THREE.SphereGeometry(R * .075, 5, 4), basicMat('#eaffff', .8), Math.cos(i * 2.1 + .4) * R * .6, R * .35, Math.sin(i * 2.1 + .4) * R * .6));
+      } else if (type === 'basalt_spire' || type === 'broken_column') {
+        const h = type === 'basalt_spire' ? 3.3 : 2.7;
+        for (let i = 0; i < 2; i++) add(mesh(new THREE.TorusGeometry(R * (.5 - i * .05), R * .04, 4, 8), lamMat(pal.line || main), 0, R * (1.2 + i * .95), 0)).rotation.x = Math.PI / 2;
+        add(mesh(new THREE.ConeGeometry(R * .24, R * .45, 4), lamMat(pal.stone || main), R * .62, R * .22, R * .22)).rotation.z = -.5;
+      } else if (type === 'pavilion') {
+        for (const sx of [-1, 1]) add(mesh(new THREE.SphereGeometry(R * .11, 6, 4), basicMat('#ffe6a0', .9), sx * R * .72, R * 1.85, R * .42));
+        add(mesh(new THREE.TorusGeometry(R * 1.02, R * .04, 4, 4), lamMat(pal.line || '#61bdb4'), 0, R * 1.82, 0)).rotation.x = Math.PI / 2;
+      } else if (type === 'stone_lantern') {
+        add(mesh(new THREE.TorusGeometry(R * .48, R * .06, 4, 12), lamMat(stone), 0, R * .24, 0)).rotation.x = Math.PI / 2;
+        add(mesh(new THREE.SphereGeometry(R * .4, 7, 5), basicMat('#ffe6a0', .18, true), 0, R * 1.72, 0, 1, 1.25, 1));
+      } else if (type === 'willow') {
+        for (let i = 0; i < 5; i++) { const a = i * 1.26; add(mesh(new THREE.ConeGeometry(R * .1, R * (.8 + (i % 2) * .3), 4), lamMat(i % 2 ? '#9de7b6' : '#6fc391'), Math.cos(a) * R * .9, R * (2.25 - (i % 2) * .18), Math.sin(a) * R * .58)).rotation.z = Math.cos(a) * .3; }
+      } else if (type === 'star_arch') {
+        for (let i = 0; i < 5; i++) add(mesh(new THREE.SphereGeometry(R * .075, 5, 4), basicMat('#fff0b3', .88), R * (i - 2) * .42, R * (1.55 + Math.sin(i * 1.9) * .3), R * .2));
+        add(mesh(new THREE.TorusGeometry(R * .5, R * .035, 4, 18), basicMat('#ffe6a2', .38), 0, R * 2.18, 0)).rotation.x = Math.PI / 2;
+      }
       return grp;
     }
 
@@ -758,9 +788,17 @@
           if (castWind > 0) { g.rotation.x = -castWind * .09; g.position.y += castWind * .025; }
           else g.rotation.x = 0;
           g.rotation.z = (e.stun || 0) > 0 ? Math.sin(now * 10 + e.uid) * .09 : 0;
+          // v4.16：冲锋类敌人显式前摇/突进姿态；施法时胸核转暖并增亮。
+          const cs = e.chargeState || 0;
+          if (cs === 1) { g.rotation.x = .13 + Math.sin(now * 28 + e.uid) * .018; g.position.y -= .025; }
+          else if (cs === 2) { g.rotation.x = .23; g.rotation.z = Math.sin(now * 19 + e.uid) * .045; g.position.y += .02; }
           if (refs.aura) refs.aura.material.opacity = .46 + .12 * Math.sin(now * 3 + e.uid) + (e.boss ? Math.min(.18, ((e.phase || 1) - 1) * .07) : 0);
           const far = !e.boss && Math.hypot(e.x - p.x, e.y - p.y) > 640;
-          if (refs.core) { refs.core.material.opacity = .56 + .32 * Math.sin(now * 4.4 + e.uid * 1.7); refs.core.visible = !far || e.elite || e.boss; }
+          if (refs.core) {
+            refs.core.material.opacity = .56 + .32 * Math.sin(now * 4.4 + e.uid * 1.7) + (e.castT > 0 ? .16 : 0);
+            refs.core.material.color.set(e.castT > 0 ? '#ffa66b' : (cs ? '#ffe27a' : '#ffefbd'));
+            refs.core.visible = !far || e.elite || e.boss;
+          }
           if (refs.shadow) { const R = e.r * S; refs.shadow.scale.set(R * (1.3 + .04 * Math.sin(now * 2 + e.uid)), .006, R * 1.03); }
           for (const w of refs.wings) w.mesh.visible = !far;
           for (const l of refs.limbs) l.visible = !far || refs.limbs.length < 6;
@@ -913,9 +951,10 @@
       const sel = Math.max(0, Math.min(inv.length - 1, run.selectedWeapon || 0));
       const w = inv[sel] || inv[0], def = B.WEAPON_BY_ID[w.id];
       if (!def) { this.weaponGroup.visible = false; return; }
-      const key = def.id + ':' + (run.character.palette.body || '');
+      const key = def.id + ':' + (w.tier || 0) + ':' + (run.character.palette.body || '');
       if (this._viewWeapon !== key) {
         this._viewWeapon = key;
+        this._weaponSwitchAt = now;
         while (this.weaponGroup.children.length) { const c = this.weaponGroup.children.pop(); disposeObject(c); }
         const color = def.color || '#9cffd4';
         const bodyMat = lamMat(run.character.palette.body || '#7ce6a0');
@@ -1054,6 +1093,11 @@
         this._weaponMuzzleBase = def.type === 'melee' ? .065 : .045;
         this._weaponRigDef = def;
         this._weaponAction = attackActionFor(def, w);
+        if (w.tier > 0) {
+          const tc = (B.TIERS[w.tier] && B.TIERS[w.tier].color) || def.color || '#ffe29a';
+          this.weaponGroup.add(mesh(new THREE.TorusGeometry(.19 + w.tier * .025, .014, 5, 16), lamMat(tc, tc), 0, .06, -.14, 1, 1, 1));
+          for (let ti = 0; ti < Math.min(4, w.tier + 1); ti++) this.weaponGroup.add(mesh(new THREE.SphereGeometry(.022, 5, 4), basicMat(tc, .9), .02 + (ti - 1) * .085, .16 + (ti % 2) * .035, -.12, 1, 1, 1));
+        }
         this.weaponGroup.add(this._weaponMuzzle);
       }
       this.weaponGroup.visible = this.game.state === 'wave';
@@ -1066,6 +1110,8 @@
       const moving = Math.min(1, Math.hypot(this.game.run.player.vx || 0, this.game.run.player.vy || 0) / 260);
       const sway = Math.sin(step * 5.5) * .013 * moving;
       let rx = 0, ry = 0, rz = breath, ox = sway, oy = 0, oz = 0;
+      const sw = this._weaponSwitchAt ? Math.max(0, 1 - (now - this._weaponSwitchAt) / .22) : 0;
+      if (sw > 0) { oy -= sw * sw * .34; rx += sw * .52; rz += sw * .16; }
       if (wt === 'melee') { rx = -flash * .38; ry = flash * .28; rz += flash * .18; oy += flash * .04; oz -= flash * .05; }
       else if (wt === 'aura' || wt === 'orbit') { oy += Math.sin(now * 2.4) * .016; rz += Math.sin(now * 1.4) * .025; }
       else { rx = -flash * .065; oz -= flash * .07; ox -= flash * .012; oy -= flash * .015; }
@@ -1192,7 +1238,9 @@
       // v4.15 第一人称主动武器栏：1–6 / 滚轮选武器，按住左键朝准星方向攻击。
       if (this.game.state === 'wave' && this.game.run) {
         const run = this.game.run, inv = run.inventory || [], sel = Math.max(0, Math.min(inv.length - 1, run.selectedWeapon || 0));
-        const boxW = 430, boxH = 62 + inv.length * 27, bx = 26, by = H - 48 - boxH;
+        const boxW = 470, boxH = 62 + inv.length * 27, bx = 26, by = H - 48 - boxH;
+        const heldW = inv[sel], heldDef = heldW && B.WEAPON_BY_ID[heldW.id];
+        const heldAct = heldDef && heldW ? attackActionFor(heldDef, heldW) : null;
         g.save();
         g.fillStyle = 'rgba(4,20,20,.78)'; g.strokeStyle = 'rgba(180,239,214,.24)'; g.lineWidth = 1.4;
         g.beginPath(); g.roundRect ? g.roundRect(bx, by, boxW, boxH, 14) : g.rect(bx, by, boxW, boxH); g.fill(); g.stroke();
@@ -1200,7 +1248,7 @@
         g.font = '800 15px "Microsoft YaHei", sans-serif'; g.fillStyle = '#e9fff2';
         g.fillText('第一人称 · 主动攻击', bx + 16, by + 23);
         g.font = '600 13px "Microsoft YaHei", sans-serif'; g.fillStyle = '#8bc8b3';
-        g.fillText('1–6 / 滚轮选武器 · 按住鼠标左键开火或挥砍', bx + 16, by + 45);
+        g.fillText(heldAct ? `当前动作 · ${heldAct.name} · 固定武器节拍（不受攻速影响）` : '1–6 / 滚轮选武器 · 按住鼠标左键开火或挥砍', bx + 16, by + 45);
         inv.forEach((w, i) => {
           const def = B.WEAPON_BY_ID[w.id], y = by + 67 + i * 27, active = i === sel;
           g.fillStyle = active ? 'rgba(255,225,154,.16)' : 'rgba(255,255,255,.025)';

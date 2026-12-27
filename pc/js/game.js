@@ -2525,7 +2525,8 @@
         let range = nums.range * (1 + (run.stats.range || 0) / 100);
         let angle, target;
         if (manual3d) {
-          if (wi !== selected || !this.view3d.manualFireHeld) continue;
+          const pulsed = (this.view3d.manualFirePulseUntil || 0) > performance.now();
+          if (wi !== selected || (!this.view3d.manualFireHeld && !pulsed)) continue;
           angle = (this.view3d.yaw || 0) - Math.PI / 2;
           target = this.nearestEnemyInAim(p, range + 16, angle, 0.34);
         } else {
@@ -2533,10 +2534,12 @@
           if (target) angle = Math.atan2(target.y - p.y, target.x - p.x);
         }
         if (!target) continue;
-        const cd = Math.max(0.08, nums.cd / this.weaponSpeedFactor(run));
+        // v4.16：3D 鼠标主动攻击使用武器自身固定节拍，不受攻速属性/流派加速影响；2D 自动攻击仍受攻速影响。
+        const cd = manual3d ? Math.max(0.08, nums.cd) : Math.max(0.08, nums.cd / this.weaponSpeedFactor(run));
         w.cd = cd;
         w.flash = 1;
         w.attackSeq = (w.attackSeq || 0) + 1;
+        if (manual3d) this.view3d.manualFirePulseUntil = 0;
         w.targetAngle = angle;
         p.aimAngle = angle;
         p.aimTime = 0.4;
