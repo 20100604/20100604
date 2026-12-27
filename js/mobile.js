@@ -608,7 +608,7 @@
       if (act === 'abandonYes') { this.confirmAbandon = false; game.abandonRun(); this.onState(game.state, game); return; }
       if (act === 'retry') { game.retryWave(); this.onState(game.state, game); return; }
       if (act === 'again' && run) { game.startRun(run.character.id, run.difficulty.id, run.mapId, run.mode); this.onState(game.state, game); return; }
-      if (act === 'change' && run) { app.selectedChar = run.character.id; app.selectedDiff = run.difficulty.id; if (run.mode !== 'guard') app.selectedMap = run.mapId; app.openSetup('end', run.mode === 'guard' ? 'guard' : 'adventure'); this.render(); return; }
+      if (act === 'change' && run) { app.selectedChar = run.character.id; app.selectedDiff = run.difficulty.id; if (run.mode !== 'guard') app.selectedMap = run.mapId; app.openSetup('end', run.mode === 'guard' ? 'guard' : (run.mode === 'endless' ? 'endless' : 'adventure')); this.render(); return; }
       if (act === 'home' && run) { game.abandonRun(); this.onState(game.state, game); return; }
       if (act === 'guardTab') { this.guardTab = d.tab; this.render(); return; }
       if (act === 'towerKind') { app.guardSelectedTower = d.kind; this.render(); return; }

@@ -1109,7 +1109,8 @@
           this.selectedChar = run.character.id; this.selectedDiff = run.difficulty.id;
           if (run.mode !== 'guard') this.selectedMap = run.mapId;
         }
-        this.openSetup('end', run && run.mode === 'guard' ? 'guard' : 'adventure');
+        const endMode = run && ['guard', 'endless', 'coop'].includes(run.mode) ? run.mode : 'adventure';
+        this.openSetup('end', endMode);
       });
       u.btnHome.addEventListener('click', () => { B.audio.sfx('click'); this.game.abandonRun(); });
 

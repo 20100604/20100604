@@ -310,6 +310,7 @@
 
     /* ---------------- 创建一局 ---------------- */
     startRun(characterId, difficultyId, mapId, mode) {
+      if (this.view3d && this.view3d.active) this.view3d.deactivate();
       const character = CHAR_BY_ID[characterId] || B.CHARACTERS[0];
       const difficulty = DIFF_BY_ID[difficultyId] || B.DIFFICULTIES[0];
       const guardMode = mode === 'guard';
@@ -320,7 +321,7 @@
       this.meta.lastChar = character.id;
       this.meta.lastDiff = difficulty.id;
       if (!guardMode) this.meta.lastMap = chosenMap;
-      this.meta.lastMode = guardMode ? 'guard' : (endlessMode ? 'endless' : 'adventure');
+      this.meta.lastMode = guardMode ? 'guard' : (endlessMode ? 'endless' : (coopMode ? 'coop' : 'adventure'));
       this.saveMeta();
       this.homeHeroId = character.id;
       this.carriedLocks = [];
@@ -2512,7 +2513,7 @@
 
     updateWeapons(dt) {
       const run = this.run, p = run.player;
-      const manual3d = !!(this.view3d && this.view3d.active && run.mode !== 'guard');
+      const manual3d = !!(this.view3d && this.view3d.active && run.mode !== 'guard' && run.mode !== 'coop');
       const selected = Math.max(0, Math.min(run.inventory.length - 1, run.selectedWeapon || 0));
       for (let wi = 0; wi < run.inventory.length; wi++) {
         const w = run.inventory[wi];

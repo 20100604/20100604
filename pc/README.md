@@ -1,4 +1,4 @@
-# 芽斗士：萤野狂潮 · v4.16.0-preview1 萤野临境（电脑版）
+# 芽斗士：萤野狂潮 · v4.17.0-preview1 萤野临境（电脑版）
 
 **《芽斗士：萤野狂潮》** 是一款原创的俯视角波次生存动作小游戏：单人、离线可玩。冒险模式约 18–24 分钟一局（波次坚持时间最长 90 秒）；守卫模式则是另一种 15 波、以布防和守种为核心的节奏。
 
@@ -7,6 +7,15 @@
 ![标题画面](screenshots/01-标题.png)
 
 > 玩法结构受俯视角波次生存类游戏（如《土豆兄弟》）启发；游戏名称、现为 **8 位芽斗士、32 把武器**、61 件奇物、5 幅世界、敌人、文案、数值、界面、美术与全部音频均为本作原创，**不包含参考游戏的素材、音频、美术或代码**。
+
+---
+
+## v4.17.0-preview1：修补本地双人模式模式丢失/3D残留问题
+
+- **结束后更换芽斗士丢失联机模式**：`btnChange` 原先把非守卫模式全部重置为冒险，导致本地双人（以及无尽）结束后点“更换芽斗士”变成单人冒险。改为保留 `run.mode`（`guard/endless/coop`）。
+- **从3D冒险/暂停流程启动双人（或重开）时旧 3D 视图可能残留**：`startRun` 开头若 `view3d.active` 则先 `deactivate()`，确保双人只进入2D；`updateWeapons` 的 `manual3d` 增加 `run.mode !== 'coop'` 双保险。
+- **meta.lastMode** 现在也记录 `coop`，不再写成 adventure。
+- 实测（禁用缓存）：3D激活→startRun coop 后 `view3d.active=false`；coop 失败→点更换芽斗士→`selectedMode==='coop'`；endless 结束更换→保持 `endless`；coop 失败点重试→`retryWave= true`，state=wave、mode=coop、ally保留；控制台无异常。
 
 ---
 
