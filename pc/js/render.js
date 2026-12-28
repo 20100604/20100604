@@ -2055,6 +2055,44 @@
       g.restore();
     },
 
+    drawAyaRealistic(g, ch, t, opts) {
+      // v5 Alpha 去AI化代表角色：阿芽写实芽灵，去掉大黑眼/腮红/厚黑描边，改为湿润种荚表皮、叶脉、根须和不对称双叶。
+      const gx = clamp((opts && opts.gx) || 0, -1, 1), gy = clamp((opts && opts.gy) || 0, -1, 1);
+      const blink = Math.abs(Math.sin(t * .83 + 1.3)) > .992 ? .18 : 1;
+      g.save();
+      g.translate(0, 20); g.rotate(Math.sin(t * 1.65) * .015); g.translate(0, -20);
+      g.fillStyle = 'rgba(0,0,0,.34)'; ellipse(g, 0, 20, 18, 5.6); g.fill();
+      g.strokeStyle = '#35442d'; g.lineWidth = 3.7; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(-7, 16); g.quadraticCurveTo(-12, 20, -15, 20); g.moveTo(7, 16); g.quadraticCurveTo(13, 19, 15, 19); g.stroke();
+      g.strokeStyle = 'rgba(141,156,113,.55)'; g.lineWidth = 1.1;
+      g.beginPath(); g.moveTo(-8, 17); g.quadraticCurveTo(-11, 19, -13, 19); g.moveTo(8, 17); g.quadraticCurveTo(12, 18, 14, 18); g.stroke();
+      const grd = g.createLinearGradient(0, -19, 0, 18);
+      grd.addColorStop(0, '#c4c39d'); grd.addColorStop(.35, '#8c9e70'); grd.addColorStop(1, '#3c4936');
+      g.fillStyle = grd; g.strokeStyle = '#2a3324'; g.lineWidth = 1.9;
+      g.beginPath(); g.moveTo(-4, -16); g.bezierCurveTo(-12, -15, -15, -5, -13.6, 3.5); g.bezierCurveTo(-12, 13, -5, 18.3, 4.5, 17.7); g.bezierCurveTo(12.5, 17, 16, 7, 14.2, -2.6); g.bezierCurveTo(12.1, -12.4, 5.4, -17, -4, -16); g.closePath(); g.fill(); g.stroke();
+      g.save(); g.globalAlpha *= .28; g.strokeStyle = '#eadbb0'; g.lineWidth = .9; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(-8, -10); g.quadraticCurveTo(-11, 0, -9, 10); g.moveTo(-2.5, -13); g.quadraticCurveTo(-4, 2, -1, 13); g.moveTo(4, -13); g.quadraticCurveTo(8, 0, 6, 11); g.moveTo(9.5, -7); g.quadraticCurveTo(11, 1, 10, 8); g.stroke(); g.restore();
+      g.save(); g.globalAlpha *= .35; g.fillStyle = '#34452d'; g.beginPath(); g.ellipse(-8.5, 7.5, 4.4, 7.5, -.5, 0, TAU); g.fill(); g.restore();
+      g.strokeStyle = '#4e6540'; g.lineWidth = 2.55;
+      g.beginPath(); g.moveTo(0, -15); g.quadraticCurveTo(-.5, -22, -1.6, -26.5); g.stroke();
+      g.beginPath(); g.moveTo(-1, -25); g.bezierCurveTo(-8, -25, -16, -29.5, -21, -38); g.bezierCurveTo(-10, -37, -3, -32, -.4, -25.3); g.closePath(); g.fillStyle = '#7c945f'; g.strokeStyle = '#2e3d2a'; g.lineWidth = 1.35; g.fill(); g.stroke();
+      g.beginPath(); g.moveTo(-.6, -25); g.bezierCurveTo(6, -25.8, 15.5, -31.4, 19.8, -40); g.bezierCurveTo(9.6, -37.7, 2.9, -31.4, -.5, -25.2); g.closePath(); g.fillStyle = '#9aaa6e'; g.fill(); g.stroke();
+      g.strokeStyle = 'rgba(48,62,39,.7)'; g.lineWidth = .8;
+      g.beginPath(); g.moveTo(-2.3, -26); g.quadraticCurveTo(-10, -30, -17, -35); g.moveTo(-.7, -26); g.quadraticCurveTo(8, -30, 15.5, -36.5); g.moveTo(-11, -31); g.lineTo(-12, -35); g.moveTo(8, -31); g.lineTo(10, -35); g.stroke();
+      g.fillStyle = 'rgba(218,227,183,.82)'; g.beginPath(); g.ellipse(10.2, -38.8, 1.4, 1.9, .4, 0, TAU); g.fill();
+      const ex = gx * 1.25, ey = gy * 1.05;
+      g.fillStyle = '#1b2118'; g.beginPath(); g.ellipse(-5.1 + ex, -2.3 + ey, 2.05, 3.15 * blink, .12, 0, TAU); g.fill(); g.beginPath(); g.ellipse(5.4 + ex, -2.1 + ey, 2.05, 3.15 * blink, -.12, 0, TAU); g.fill();
+      if (blink > .5) {
+        g.fillStyle = 'rgba(151,121,73,.62)'; g.beginPath(); g.ellipse(-4.9 + ex, -1 + ey, 1.15, 1.45, .12, 0, TAU); g.fill(); g.beginPath(); g.ellipse(5.2 + ex, -.8 + ey, 1.15, 1.45, -.12, 0, TAU); g.fill();
+        g.fillStyle = 'rgba(244,239,214,.94)'; circle(g, -5.65 + ex, -3.4 + ey, .62); g.fill(); circle(g, 4.85 + ex, -3.2 + ey, .62); g.fill();
+      }
+      g.strokeStyle = '#3c4e35'; g.lineWidth = .95; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(-7.5 + ex, -7 + ey); g.quadraticCurveTo(-4.3 + ex, -8.3 + ey, -2.2 + ex, -7 + ey); g.moveTo(2.8 + ex, -6.9 + ey); g.quadraticCurveTo(5.2 + ex, -8.2 + ey, 7.7 + ex, -7.2 + ey); g.stroke();
+      g.strokeStyle = '#293226'; g.lineWidth = 1.15; g.beginPath(); g.moveTo(-1.8, 5.1); g.quadraticCurveTo(0, 6.2, 2, 5); g.stroke();
+      g.fillStyle = 'rgba(202,183,130,.78)'; circle(g, -5.4, 10.4, .62); g.fill(); circle(g, 3.8, 13.7, .45); g.fill();
+      g.restore();
+    },
+
     drawHeroSprite(g, ch, x, y, s, opts) {
       opts = opts || {};
       const pal = ch.palette;
@@ -2066,6 +2104,7 @@
       g.scale(s, s);
       g.lineCap = 'round';
       g.lineJoin = 'round';
+      if (ch.id === 'aya') { this.drawAyaRealistic(g, ch, t, opts); g.restore(); return; }
       // v3.6 角色微动画：以脚底为轴的呼吸摇摆 + 偶发眨眼（只改绘制，不改命中框）。
       const idleT = t * 1.8 + ((ch.id && ch.id.charCodeAt(0)) || 0);
       const blink = Math.abs(Math.sin(t * 0.83 + ((ch.id && ch.id.charCodeAt(1)) || 0) * 0.7)) > 0.992 ? 0.16 : 1;

@@ -13,8 +13,60 @@
 
   /* ---------------- 角色头像 SVG（原创矢量小插画） ---------------- */
   let avatarSeq = 0;
+  function ayaRealAvatarSvg(ch) {
+    return `<svg class="avatar-art aya-botanical" viewBox="0 0 200 200" role="img" aria-label="${ch.name}的写实芽灵肖像">
+      <defs>
+        <linearGradient id="aya5-body" x1="0" y1="0" x2=".2" y2="1"><stop offset="0" stop-color="#c5c099"/><stop offset=".38" stop-color="#8e9f72"/><stop offset="1" stop-color="#3c4637"/></linearGradient>
+        <linearGradient id="aya5-leaf" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#667b4e"/><stop offset=".55" stop-color="#889c60"/><stop offset="1" stop-color="#aab67a"/></linearGradient>
+        <linearGradient id="aya5-leaf2" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#6a804f"/><stop offset="1" stop-color="#b0b77d"/></linearGradient>
+        <radialGradient id="aya5-bg" cx="48%" cy="38%" r="68%"><stop offset="0" stop-color="#23352e"/><stop offset="1" stop-color="#08110f"/></radialGradient>
+        <filter id="aya5-grain"><feTurbulence type="fractalNoise" baseFrequency=".82" numOctaves="2" seed="9"/><feColorMatrix values="0 0 0 0 .09  0 0 0 0 .11  0 0 0 0 .08  0 0 0 .22 0"/><feComposite in2="SourceGraphic" operator="in"/><feBlend in="SourceGraphic" mode="multiply"/></filter>
+      </defs>
+      <circle cx="100" cy="100" r="97" fill="url(#aya5-bg)"/>
+      <circle cx="100" cy="100" r="92" fill="none" stroke="#aca889" stroke-opacity=".22" stroke-width="1.4"/>
+      <path d="M22 160 C45 151 69 156 94 163 C122 171 151 150 181 156" fill="none" stroke="#737b5e" stroke-opacity=".25" stroke-width="3"/>
+      <ellipse cx="100" cy="171" rx="49" ry="11" fill="#020807" opacity=".58"/>
+      <g fill="none" stroke="#3c3e2f" stroke-width="9" stroke-linecap="round">
+        <path d="M85 158 C73 171 77 182 62 184"/><path d="M113 157 C129 167 125 180 143 182"/><path d="M99 163 C100 176 113 183 112 192"/>
+      </g>
+      <g fill="none" stroke="#899572" stroke-width="2.2" stroke-linecap="round" opacity=".55">
+        <path d="M84 160 C75 170 78 178 67 181"/><path d="M114 159 C124 167 124 177 136 180"/>
+      </g>
+      <path d="M96 70 C76 74 59 97 61 125 C63 150 82 171 104 171 C132 171 151 145 147 118 C144 91 125 72 108 69 C103 68 100 69 96 70Z" fill="url(#aya5-body)" stroke="#283024" stroke-width="3.2"/>
+      <g filter="url(#aya5-grain)" opacity=".45"><path d="M96 70 C76 74 59 97 61 125 C63 150 82 171 104 171 C132 171 151 145 147 118 C144 91 125 72 108 69Z" fill="#7e8668"/></g>
+      <g fill="none" stroke="#d8d2ac" stroke-opacity=".22" stroke-width="1.5" stroke-linecap="round">
+        <path d="M77 90 C72 111 73 133 83 150"/><path d="M91 81 C88 106 91 128 99 150"/><path d="M108 84 C117 98 120 119 116 143"/><path d="M130 99 C137 115 136 133 128 148"/>
+        <path d="M77 133 C82 136 87 136 92 132"/><path d="M115 139 C120 141 124 140 128 137"/>
+      </g>
+      <g fill="#2e3e30" opacity=".45">
+        <ellipse cx="73" cy="121" rx="8" ry="13" transform="rotate(-24 73 121)"/><ellipse cx="135" cy="142" rx="6" ry="4" transform="rotate(36 135 142)"/>
+      </g>
+      <g fill="none" stroke="#5d674d" stroke-width="5.5" stroke-linecap="round">
+        <path d="M99 72 C98 59 96 49 94 38"/><path d="M100 66 C104 55 109 47 116 38"/>
+      </g>
+      <path d="M95 51 C76 51 57 37 40 14 C66 14 87 25 96 44 C98 47 97 50 95 51Z" fill="url(#aya5-leaf)" stroke="#34412f" stroke-width="2.6"/>
+      <path d="M96 48 C100 29 119 14 151 9 C143 31 122 47 100 51 C98 52 96 50 96 48Z" fill="url(#aya5-leaf2)" stroke="#34412f" stroke-width="2.6"/>
+      <g fill="none" stroke="#485b3b" stroke-opacity=".68" stroke-width="1.5" stroke-linecap="round">
+        <path d="M94 47 C80 39 64 28 51 20"/><path d="M82 40 L79 29 M72 34 L67 23 M114 36 C127 27 136 21 145 16"/><path d="M121 30 L126 21 M131 25 L137 18"/>
+      </g>
+      <g fill="#e4c37c" opacity=".86"><circle cx="48" cy="19" r="1.2"/><circle cx="74" cy="29" r=".9"/><circle cx="141" cy="17" r="1.15"/></g>
+      <g><ellipse cx="130" cy="33" rx="4.4" ry="5.6" fill="#d7e1bc" opacity=".72" transform="rotate(28 130 33)"/><ellipse cx="128.8" cy="31.8" rx="1.4" ry="2" fill="#f5f1dc" opacity=".8"/></g>
+      <g>
+        <ellipse cx="80" cy="112" rx="8" ry="5.2" transform="rotate(11 80 112)" fill="#1b2118"/>
+        <ellipse cx="119" cy="110" rx="8" ry="5.2" transform="rotate(-12 119 110)" fill="#1b2118"/>
+        <ellipse cx="80.8" cy="113.5" rx="3.8" ry="2.5" transform="rotate(11 80.8 113.5)" fill="#927845" opacity=".65"/>
+        <ellipse cx="118.2" cy="111.5" rx="3.8" ry="2.5" transform="rotate(-12 118.2 111.5)" fill="#927845" opacity=".65"/>
+        <circle cx="78.8" cy="110.4" r="1.5" fill="#f4edd2"/><circle cx="117.3" cy="108.6" r="1.5" fill="#f4edd2"/>
+      </g>
+      <path d="M82 104 C87 101 92 103 96 106 M116 104 C112 101 107 101 102 104" fill="none" stroke="#4e5d42" stroke-width="2.7" stroke-linecap="round"/>
+      <path d="M95 128 C99 131 104 131 108 127" fill="none" stroke="#2c3427" stroke-width="2" stroke-linecap="round"/>
+      <g fill="#e2c68c" opacity=".8"><circle cx="96" cy="146" r="1.2"/><circle cx="101" cy="152" r=".8"/></g>
+      <g fill="#a7bb85" opacity=".26"><path d="M65 144 C65 154 70 161 80 166 L78 168 C67 162 62 154 62 144Z"/></g>
+    </svg>`;
+  }
   function avatarSvg(ch) {
     const p = ch.palette, key = ch.id, id = ch.id + '_' + (++avatarSeq);
+    if (key === 'aya') return ayaRealAvatarSvg(ch);
     const defs = `
       <defs>
         <radialGradient id="ag-halo-${id}" cx="50%" cy="36%" r="62%">
