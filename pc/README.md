@@ -1,4 +1,4 @@
-# 芽斗士：萤野狂潮 · v4.20.0-preview1 萤野临境（电脑版）
+# 芽斗士：萤野狂潮 · v5.0.0-alpha1 写实化试片（电脑版）
 
 **《芽斗士：萤野狂潮》** 是一款原创的俯视角波次生存动作小游戏：单人、离线可玩。冒险模式约 18–24 分钟一局（波次坚持时间最长 90 秒）；守卫模式则是另一种 15 波、以布防和守种为核心的节奏。
 
@@ -7,6 +7,19 @@
 ![标题画面](screenshots/01-标题.png)
 
 > 玩法结构受俯视角波次生存类游戏（如《土豆兄弟》）启发；游戏名称、现为 **8 位芽斗士、32 把武器**、61 件奇物、5 幅世界、敌人、文案、数值、界面、美术与全部音频均为本作原创，**不包含参考游戏的素材、音频、美术或代码**。
+
+---
+
+## v5.0.0-alpha1：写实化/去AI化美术垂直切片（3D）
+
+- 按《芽斗士-写实化与去AI化美术方案》开始制作的第一片：先验证材质/光照/3个代表模型，不直接宣称全量写实。
+- **3D材质系统脱塑料**：`lamMat` 由 MeshLambertMaterial 改为 MeshStandardMaterial + 程序化灰阶 grain/cap 纹理（木纹/菌斑/颗粒/细划痕）；颜色向旧纸灰轻微去饱和；roughness .84、metalness .06（emissive件 roughness .62、emissiveIntensity .26）；渲染器启用 ACESFilmicToneMapping、曝光 .82；hemi/sun/rim/viewFill 相应降到 .74/.9/.42/.42，避免PBR过曝。
+- **新增 `naturalMat(kind,color,emissive,roughness,metalness)` 与 `proceduralMap(kind)`**：wood / moss / chitin / cap / metal / stone 六类共享程序纹理；贴图带 userData.keep，不会随模型销毁被误释放。
+- **代表敌人 `crawler` 写实重做**：`makeCrawlerReal` 用湿甲壳分节、3 片背甲环、6 条可摆动虫足、触角、复眼小眼、苔藓背斑、小伞菌与木柄；取消发光胸核，保留接触影。仅普通 crawler；精英继续走旧模型（避免丢词缀外显）。
+- **代表 Boss `boss_mother_umbrella`（千伞母）写实重做**：`makeMotherUmbrellaReal`：2.1R 高菌柄/环纹、主菌盖/子菌盖、环形菌褶、18 条菌褶辐射板、6 条根须触手、苔藓块、孢子房、旧铜冠环；不使用紫色发光胸核；保留接触影与触手动画。
+- **代表第一人称武器 `fire_staff` 重做**：深色木纹长柄 + 4 道旧铜箍 + 木节 + 菌盖灯碗 + 铜碗沿 + 半哑光琥珀灯芯 + 5 枚干菌须；`thunder_staff` 共用新碗结构但走冷灰菌色。第一人称手持组中的材质混合为 MeshStandardMaterial + MeshBasicMaterial。
+- **回归**：无头 Edge 禁用缓存：3D active；萤火法杖 selectedWeapon=1、weaponChildren=33；crawler 与 boss_mother_umbrella 两组均生成；draw calls 128；无控制台异常；截图确认模型渲染/无UI遮挡。
+- **仍待全量**：其余 31 把武器、27 个敌人与3个域主+终焉Boss、最终8位角色2D立绘/战斗sprites、UI纸本化、真正 Blender/GLTF 高模 PBR 资产管线。本片为程序纹理/几何增强，不是终态照片级写实。
 
 ---
 

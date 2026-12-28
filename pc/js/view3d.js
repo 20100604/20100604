@@ -50,9 +50,56 @@
       side: THREE.DoubleSide
     });
   }
+  const PROC_MAPS = {};
+  function proceduralMap(kind) {
+    if (PROC_MAPS[kind]) return PROC_MAPS[kind];
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g = c.getContext('2d');
+    g.fillStyle = '#d5d2c8'; g.fillRect(0, 0, 128, 128);
+    let seed = kind.length * 7919 + 13;
+    const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    if (kind === 'wood') {
+      for (let i = 0; i < 40; i++) {
+        g.strokeStyle = `rgba(${55 + rnd() * 30},${38 + rnd() * 20},${22 + rnd() * 20},${.08 + rnd() * .18})`;
+        g.lineWidth = .5 + rnd() * 2.2; const x = rnd() * 128; g.beginPath(); g.moveTo(x, 0);
+        g.bezierCurveTo(x + (rnd() - .5) * 12, 40, x + (rnd() - .5) * 18, 86, x + (rnd() - .5) * 14, 128); g.stroke();
+      }
+      for (let i = 0; i < 3; i++) { const x = rnd() * 128, y = rnd() * 128; g.strokeStyle = 'rgba(68,43,23,.28)'; g.beginPath(); g.ellipse(x, y, 3 + rnd() * 6, 5 + rnd() * 8, .2, 0, TAU); g.stroke(); }
+    } else if (kind === 'moss') {
+      for (let i = 0; i < 480; i++) { g.fillStyle = `rgba(${54 + rnd() * 45},${83 + rnd() * 55},${49 + rnd() * 35},${.12 + rnd() * .32})`; g.beginPath(); g.arc(rnd() * 128, rnd() * 128, .6 + rnd() * 2.8, 0, TAU); g.fill(); }
+    } else if (kind === 'chitin') {
+      for (let i = 0; i < 34; i++) { g.strokeStyle = `rgba(42,31,25,${.12 + rnd() * .22})`; g.lineWidth = .5 + rnd(); g.beginPath(); const x = rnd() * 128, y = rnd() * 128; g.moveTo(x, y); g.lineTo(x + (rnd() - .5) * 28, y + (rnd() - .5) * 28); g.stroke(); }
+      for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(215,169,107,${.04 + rnd() * .1})`; g.beginPath(); g.arc(rnd() * 128, rnd() * 128, 1 + rnd() * 5, 0, TAU); g.fill(); }
+    } else if (kind === 'cap') {
+      for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(246,236,209,${.12 + rnd() * .25})`; g.beginPath(); g.arc(rnd() * 128, rnd() * 128, 1 + rnd() * 4.5, 0, TAU); g.fill(); }
+      for (let i = 0; i < 22; i++) { g.fillStyle = `rgba(94,69,52,${.05 + rnd() * .1})`; g.beginPath(); g.arc(rnd() * 128, rnd() * 128, 2 + rnd() * 6, 0, TAU); g.fill(); }
+    } else if (kind === 'metal') {
+      for (let i = 0; i < 55; i++) { g.strokeStyle = `rgba(${rnd() > .45 ? '225,204,161' : '37,49,40'},${.06 + rnd() * .18})`; g.lineWidth = .4 + rnd() * 1.3; const x = rnd() * 128, y = rnd() * 128; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - .5) * 34, y + (rnd() - .5) * 6); g.stroke(); }
+    } else if (kind === 'stone') {
+      for (let i = 0; i < 180; i++) { const v = rnd() > .5 ? 230 : 50; g.fillStyle = `rgba(${v},${v},${v - 8},${.025 + rnd() * .08})`; g.beginPath(); g.arc(rnd() * 128, rnd() * 128, .7 + rnd() * 5, 0, TAU); g.fill(); }
+      for (let i = 0; i < 12; i++) { g.strokeStyle = `rgba(45,42,35,${.12 + rnd() * .18})`; g.lineWidth = .6 + rnd(); g.beginPath(); const x = rnd() * 128, y = rnd() * 128; g.moveTo(x, y); g.lineTo(x + (rnd() - .5) * 40, y + (rnd() - .5) * 30); g.stroke(); }
+    } else {
+      for (let i = 0; i < 260; i++) { const v = rnd() > .5 ? 30 : 245; g.fillStyle = `rgba(${v},${v},${v - 10},${.03 + rnd() * .06})`; g.fillRect(rnd() * 128, rnd() * 128, 1 + rnd() * 3, 1 + rnd() * 2); }
+    }
+    g.strokeStyle = 'rgba(0,0,0,.035)'; g.lineWidth = 1;
+    for (let i = 0; i < 8; i++) { const y = rnd() * 128; g.beginPath(); g.moveTo(0, y); g.lineTo(128, y + (rnd() - .5) * 10); g.stroke(); }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 2; tex.userData = { keep: true };
+    PROC_MAPS[kind] = tex; return tex;
+  }
+  function naturalMat(kind, color, emissive, roughness, metalness) {
+    const m = new THREE.MeshStandardMaterial({ color, map: proceduralMap(kind), roughness: roughness == null ? .8 : roughness, metalness: metalness == null ? .05 : metalness });
+    if (emissive) { m.emissive = new THREE.Color(emissive); m.emissiveIntensity = .22; }
+    return m;
+  }
   function lamMat(color, emissive) {
-    const m = new THREE.MeshLambertMaterial({ color });
-    if (emissive) { m.emissive = new THREE.Color(emissive); m.emissiveIntensity = 0.45; }
+    // v5 Alpha 去AI化材质：全3D Lambert 塑料感改为带细颗粒/磨损的标准哑光材质，颜色略降饱和。
+    let base = color;
+    try { const cc = new THREE.Color(color); cc.lerp(new THREE.Color('#787462'), .065); base = cc; } catch (err) { base = color; }
+    const kind = emissive ? 'cap' : 'grain';
+    const m = new THREE.MeshStandardMaterial({ color: base, map: proceduralMap(kind), roughness: emissive ? .62 : .84, metalness: emissive ? .03 : .06 });
+    if (emissive) { m.emissive = new THREE.Color(emissive); m.emissiveIntensity = 0.26; }
     return m;
   }
   function mesh(geo, mat, x, y, z, sx, sy, sz) {
@@ -301,18 +348,22 @@
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
       this.renderer.setSize(W, H, false);
       if ('outputEncoding' in this.renderer) this.renderer.outputEncoding = THREE.sRGBEncoding;
+      if ('toneMapping' in this.renderer && THREE.ACESFilmicToneMapping) {
+        this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        this.renderer.toneMappingExposure = .82;
+      }
       this.scene = new THREE.Scene();
       this.camera = new THREE.PerspectiveCamera(this.settings.fov, W / H, 0.12, 110);
       this.camera.rotation.order = 'YXZ';
       this.scene.add(this.camera);
-      this.hemi = new THREE.HemisphereLight(0xb9eee2, 0x0a1c17, 0.95);
+      this.hemi = new THREE.HemisphereLight(0xb9eee2, 0x0a1c17, 0.74);
       this.scene.add(this.hemi);
-      this.sun = new THREE.DirectionalLight(0xffe5b0, 1.05);
+      this.sun = new THREE.DirectionalLight(0xffe5b0, 0.9);
       this.sun.position.set(-8, 13, 7); this.scene.add(this.sun);
-      this.rim = new THREE.DirectionalLight(0x6fe9d2, 0.55);
+      this.rim = new THREE.DirectionalLight(0x6fe9d2, 0.42);
       this.rim.position.set(11, 5, -12); this.scene.add(this.rim);
       // 参考图的手持武器有温润的月光高光：给第一人称武器加一盏短距离近景补光。
-      this.viewFill = new THREE.PointLight(0xffe8bd, .55, 2.8);
+      this.viewFill = new THREE.PointLight(0xffe8bd, .42, 2.8);
       this.viewFill.position.set(.15, .02, .15);
       this.camera.add(this.viewFill);
       this.worldGroup = new THREE.Group();
@@ -706,7 +757,103 @@
       g.userData = Object.assign({}, g.userData, { keep: true });
       this.enemyGeo[key] = g; return g;
     }
+    makeCrawlerReal(e) {
+      // v5 Alpha：写实去AI化的代表敌人「腐木象鼻虫」。湿甲壳、木屑、苔背、小眼，取消发光胸核。
+      const grp = new THREE.Group(), R = e.r * S, k = e.kind;
+      const refs = { body: null, bodyBaseY: 0, limbs: [], wings: [], aura: null, shield: null, hat: null, core: null, shadow: null };
+      const body = new THREE.Group(); grp.add(body); refs.body = body; refs.bodyBaseY = 0;
+      const chitin = naturalMat('chitin', '#43392d', '#2a1e15', .6, .08);
+      const shell = naturalMat('chitin', '#302a23', '#241914', .76, .04);
+      const legMat = naturalMat('chitin', '#3d3328', '#271b13', .8, .03);
+      const moss = naturalMat('moss', '#606f51', null, .95, .01);
+      body.add(mesh(new THREE.SphereGeometry(R * .78, 16, 10), chitin, 0, R * .74, R * .34, 1.0, .72, 1.38));
+      body.add(mesh(new THREE.SphereGeometry(R * .55, 14, 9), shell, 0, R * .68, -R * .36, 1.06, .83, .95));
+      body.add(mesh(new THREE.SphereGeometry(R * .34, 12, 8), shell, 0, R * .62, -R * .86, 1.08, .9, .9));
+      for (let i = 0; i < 3; i++) {
+        body.add(mesh(new THREE.SphereGeometry(R * .46, 12, 6, 0, TAU, 0, Math.PI * .56), chitin, 0, R * (1.03 - i * .035), R * (.55 - i * .4), 1.0, .42, .78));
+        const ring = mesh(new THREE.TorusGeometry(R * .42, R * .02, 5, 14), shell, 0, R * (.78 - i * .025), R * (.62 - i * .4), 1, 1, 1);
+        ring.rotation.x = 1.42; body.add(ring);
+      }
+      for (let i = 0; i < 6; i++) {
+        const side = i < 3 ? -1 : 1, row = i % 3;
+        const leg = new THREE.Group(); leg.position.set(side * R * .38, R * .58, (-.48 + row * .48) * R); leg.rotation.z = side * .72;
+        leg.add(mesh(new THREE.CylinderGeometry(R * .065, R * .09, R * .95, 6), legMat, 0, -R * .48, 0));
+        leg.add(mesh(new THREE.SphereGeometry(R * .085, 7, 5), legMat, 0, -R * .94, 0));
+        body.add(leg); refs.limbs.push(leg);
+      }
+      for (const sx of [-1, 1]) {
+        const ant = mesh(new THREE.CylinderGeometry(R * .022, R * .036, R * .62, 5), legMat, sx * R * .17, R * .95, -R * 1.12, 1, 1, 1);
+        ant.rotation.x = -.68; ant.rotation.z = sx * .45; body.add(ant);
+        const eye = mesh(new THREE.SphereGeometry(R * .095, 9, 6), naturalMat('chitin', '#141411', '#3b2d1f', .18, .12), sx * R * .235, R * .73, -R * 1.06, 1.0, 1.0, .68);
+        body.add(eye);
+        body.add(mesh(new THREE.SphereGeometry(R * .024, 5, 4), basicMat('#d8b474', .8), sx * R * .25, R * .76, -R * 1.14));
+        const mand = mesh(new THREE.ConeGeometry(R * .07, R * .3, 5), legMat, sx * R * .13, R * .47, -R * 1.2, 1, 1, 1);
+        mand.rotation.x = Math.PI / 2; mand.rotation.z = sx * .25; body.add(mand);
+      }
+      body.add(mesh(new THREE.SphereGeometry(R * .28, 10, 5), moss, R * .32, R * 1.0, R * .28, 1, .22, .75));
+      body.add(mesh(new THREE.SphereGeometry(R * .17, 8, 5), moss, -R * .3, R * .95, R * .58, 1, .25, .9));
+      const cap = mesh(new THREE.SphereGeometry(R * .22, 10, 5, 0, TAU, 0, Math.PI * .52), naturalMat('cap', '#b6a789', null, .78, 0), -R * .18, R * 1.12, R * .16, 1, .46, 1);
+      body.add(cap);
+      body.add(mesh(new THREE.CylinderGeometry(R * .04, R * .06, R * .28, 6), naturalMat('wood', '#7c5a3c', null, .9, 0), -R * .18, R * 1.0, R * .16));
+      const shadow = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 6), basicMat('#010b09', .34));
+      shadow.position.y = .006; shadow.scale.set(R * 1.2, .006, R * .98); grp.add(shadow); refs.shadow = shadow;
+      grp.userData = { refs, kind: k, bob: (e.uid % 10) * .3 };
+      return grp;
+    }
+
+    makeMotherUmbrellaReal(e) {
+      // v5 Alpha：幽菌林域主「千伞母」写实写生——层层菌盖/菌褶/潮湿根须，不用紫色霓虹胸核。
+      const grp = new THREE.Group(), R = e.r * S, k = e.kind;
+      const refs = { body: null, bodyBaseY: 0, limbs: [], wings: [], aura: null, shield: null, hat: null, core: null, shadow: null };
+      const body = new THREE.Group(); grp.add(body); refs.body = body; refs.bodyBaseY = 0;
+      const stemMat = naturalMat('wood', '#887e6b', null, .9, .01);
+      const capMat = naturalMat('cap', '#9d9183', '#867b74', .76, .02);
+      const capMat2 = naturalMat('cap', '#b2a595', '#8f8179', .8, .02);
+      const capDark = naturalMat('cap', '#6f6258', null, .84, .02);
+      const gillMat = naturalMat('cap', '#c3b59f', null, .93, .01);
+      const rootMat = naturalMat('wood', '#514a3e', null, .94, .01);
+      const moss = naturalMat('moss', '#5f7057', null, .96, .01);
+      body.add(mesh(new THREE.CylinderGeometry(R * .25, R * .46, R * 2.12, 14), stemMat, 0, R * 1.06, 0, 1, 1, 1));
+      for (let i = 0; i < 4; i++) { const ring = mesh(new THREE.TorusGeometry(R * (.31 + i * .025), R * .04, 6, 16), rootMat, 0, R * (.25 + i * .44), 0, 1, 1, 1); ring.rotation.x = Math.PI / 2; body.add(ring); }
+      const mainCap = mesh(new THREE.SphereGeometry(R * 2.02, 24, 12, 0, TAU, 0, Math.PI * .52), capMat, 0, R * 2.06, 0, 1, .54, 1);
+      body.add(mainCap);
+      const capRim = mesh(new THREE.TorusGeometry(R * 1.88, R * .075, 6, 24), capDark, 0, R * 2.0, 0, 1, 1, 1); capRim.rotation.x = Math.PI / 2; body.add(capRim);
+      body.add(mesh(new THREE.CylinderGeometry(R * 1.77, R * 1.25, R * .18, 24), gillMat, 0, R * 1.98, 0, 1, 1, 1));
+      for (let i = 0; i < 18; i++) {
+        const a = i * TAU / 18;
+        const gill = mesh(new THREE.BoxGeometry(R * .045, R * .055, R * 1.31), capDark, Math.sin(a) * R * .76, R * 1.965, Math.cos(a) * R * .76, 1, 1, 1);
+        gill.rotation.y = a; body.add(gill);
+      }
+      for (const s of [-1, 1]) {
+        body.add(mesh(new THREE.CylinderGeometry(R * .14, R * .24, R * .78, 10), stemMat, s * R * .98, R * 1.44, R * .1, 1, 1, 1));
+        const cap = mesh(new THREE.SphereGeometry(R * .78, 18, 9, 0, TAU, 0, Math.PI * .52), capMat2, s * R * 1.05, R * 1.87, R * .12, 1, .5, 1);
+        body.add(cap);
+        const subRim = mesh(new THREE.TorusGeometry(R * .72, R * .035, 5, 16), capDark, s * R * 1.05, R * 1.855, R * .12, 1, 1, 1); subRim.rotation.x = Math.PI / 2; body.add(subRim);
+      }
+      for (let i = 0; i < 8; i++) {
+        const a = i * TAU / 8 + .2, rr = R * (1.15 + (i % 2) * .35);
+        const sac = mesh(new THREE.SphereGeometry(R * .095, 8, 5), i % 3 ? gillMat : capMat2, Math.sin(a) * rr, R * 1.79, Math.cos(a) * rr, 1, 1.05, 1);
+        body.add(sac);
+      }
+      for (let i = 0; i < 6; i++) {
+        const a = i * TAU / 6 + .3;
+        const tendril = new THREE.Group(); tendril.position.set(Math.sin(a) * R * .32, R * .28, Math.cos(a) * R * .32); tendril.rotation.y = a; tendril.rotation.z = Math.sin(a) * .64;
+        tendril.add(mesh(new THREE.CylinderGeometry(R * .055, R * .085, R * .9, 6), rootMat, 0, R * .35, R * .42, 1, 1, 1)).rotation.x = .72;
+        tendril.add(mesh(new THREE.SphereGeometry(R * .11, 8, 5), rootMat, 0, R * .66, R * .74, 1, .7, 1));
+        body.add(tendril); refs.limbs.push(tendril);
+      }
+      body.add(mesh(new THREE.SphereGeometry(R * 1.2, 14, 5), moss, R * .68, R * 2.12, R * .25, .9, .12, .7));
+      body.add(mesh(new THREE.SphereGeometry(R * .8, 12, 5), moss, -R * 1.05, R * 1.83, -R * .22, .85, .18, 1));
+      const crown = mesh(new THREE.TorusGeometry(R * .42, R * .035, 6, 16), naturalMat('metal', '#8b7553', null, .45, .55), 0, R * 2.95, 0, 1, 1, 1); crown.rotation.x = Math.PI / 2; body.add(crown);
+      const shadow = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 8), basicMat('#010a08', .38));
+      shadow.position.y = .006; shadow.scale.set(R * 1.95, .006, R * 1.55); grp.add(shadow); refs.shadow = shadow;
+      grp.userData = { refs, kind: k, bob: 0 };
+      return grp;
+    }
+
     makeEnemy(e) {
+      if (e.kind === 'crawler' && !e.elite && !e.boss) return this.makeCrawlerReal(e);
+      if (e.kind === 'boss_mother_umbrella') return this.makeMotherUmbrellaReal(e);
       // v4.9 ModelFactory：按种类拆分身体 / 翼 / 足 / 盾 / 菌盖 / 光环；共享缓存几何与材质，程序化动画。
       const grp = new THREE.Group(), R = e.r * S, k = e.kind, boss = !!e.boss;
       const mat = this.enemyMaterial(e), refs = { body: null, bodyBaseY: 0, limbs: [], wings: [], aura: null, shield: null, hat: null };
@@ -1039,8 +1186,19 @@
           this.weaponGroup.add(mesh(new THREE.TorusGeometry(0.2, 0.03, 5, 16, Math.PI * 1.25), acMat, 0.01, 0.02, -0.43)).rotation.z = 1.2;
           this.weaponGroup.add(mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.5, 4), lamMat('#e7ffd5'), 0.06, 0.02, -0.43, 1, 1, 1)).rotation.z = .16;
         } else if (def.id === 'fire_staff' || def.id === 'thunder_staff') {
-          this.weaponGroup.add(mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.98, 6), lamMat('#a07050'), 0.02, 0.02, -0.22, 1, 1, 1)).rotation.x = Math.PI / 2;
-          this.weaponGroup.add(mesh(new THREE.SphereGeometry(0.12, 8, 6), basicMat(def.id === 'fire_staff' ? '#ffe08a' : '#d5f2ff', .9), 0.02, 0.02, -0.75, 1, 1, 1));
+          const isFire = def.id === 'fire_staff';
+          const shaft = mesh(new THREE.CylinderGeometry(.033, .047, 1.04, 8), naturalMat('wood', '#6d5137', null, .83, .02), .02, .02, -.22, 1, 1, 1); shaft.rotation.x = Math.PI / 2; this.weaponGroup.add(shaft);
+          for (let bi = 0; bi < 4; bi++) {
+            const bind = mesh(new THREE.TorusGeometry(.044, .009, 6, 12), naturalMat('metal', '#8a785b', null, .5, .5), .02, .02, -.48 + bi * .18, 1, 1, 1);
+            bind.rotation.x = 0; bind.rotation.y = Math.PI / 2; this.weaponGroup.add(bind);
+          }
+          this.weaponGroup.add(mesh(new THREE.SphereGeometry(.05, 10, 7), naturalMat('wood', '#5d4831', null, .86, .01), -.025, .045, -.25, 1, 1.35, 1));
+          const bowl = mesh(new THREE.ConeGeometry(.11, .17, 14, 1, true), naturalMat('cap', isFire ? '#9e8059' : '#879a9c', null, .78, .01), .02, .095, -.74, 1, 1, 1);
+          bowl.rotation.x = Math.PI; this.weaponGroup.add(bowl);
+          const bowlRim = mesh(new THREE.TorusGeometry(.105, .012, 6, 16), naturalMat('metal', '#887354', null, .48, .55), .02, .098, -.74, 1, 1, 1); bowlRim.rotation.x = Math.PI / 2; this.weaponGroup.add(bowlRim);
+          const lamp = mesh(new THREE.SphereGeometry(.064, 12, 9), naturalMat('cap', isFire ? '#c6a672' : '#b0ccd0', isFire ? '#a56f34' : '#6b99a6', .56, .01), .02, .06, -.74, 1, 1.08, 1);
+          this.weaponGroup.add(lamp);
+          for (let i = 0; i < 5; i++) { const a = i * TAU / 5 + .25; const frond = mesh(new THREE.ConeGeometry(.014, .095, 4), naturalMat('cap', isFire ? '#8d7251' : '#8ca5a7', null, .9, .01), .02 + Math.cos(a) * .086, .085 + Math.sin(a) * .03, -.74 + Math.sin(a) * .04, 1, 1, 1); frond.rotation.z = Math.cos(a) * .8; this.weaponGroup.add(frond); }
         } else if (def.id === 'thunder_crossbow' || def.id === 'star_fern_ballista') {
           this.weaponGroup.add(mesh(new THREE.BoxGeometry(0.12, 0.08, 0.56), lamMat('#8b5b40'), 0.02, 0.02, -0.38, 1, 1, 1));
           for (const sx of [-1, 1]) this.weaponGroup.add(mesh(new THREE.ConeGeometry(0.045, 0.4, 4), acMat, 0.02 + sx * .14, .03, -.54, 1, 1, 1)).rotation.z = sx * .82;
