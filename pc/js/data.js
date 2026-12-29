@@ -7,7 +7,7 @@ window.BUD = window.BUD || {};
 
   B.TITLE = '芽斗士';
   B.SUBTITLE = '萤野狂潮';
-  B.VERSION = '5.0.0-alpha2';
+  B.VERSION = '6.0.0-brotato1';
 
   /* ---------------- v4.12 规则口径：生命显示（基础10.0，内部1点=0.1）与动态物价 ---------------- */
   B.HP_UNIT = 10;
@@ -98,13 +98,23 @@ window.BUD = window.BUD || {};
       id: 'nightmare', name: '梦魇', tag: '以芽之名', color: '#ff7c9c',
       desc: '为最老练的芽斗士准备的终极试炼。',
       hp: 1.48, dmg: 1.28, spawn: 1.18, gold: 1.05
+    },
+    {
+      id: 'doom', name: '炼狱', tag: '荆棘之上', color: '#e2784f',
+      desc: '五档危险时代：敌潮更密、生命更厚，容错极低。',
+      hp: 1.72, dmg: 1.4, spawn: 1.28, gold: 1.1
+    },
+    {
+      id: 'chaos', name: '混沌', tag: '芽界尽头', color: '#c983ff',
+      desc: '最高危险等级：为极限构筑与操作准备的终局试炼。',
+      hp: 2.05, dmg: 1.58, spawn: 1.4, gold: 1.15
     }
   ];
 
   /* ---------------- 芽斗士 ---------------- */
   B.CHARACTERS = [
     {
-      id: 'aya', name: '阿芽', title: '初生新芽', badge: '均衡',
+      id: 'aya', name: '阿芽', title: '初生新芽', badge: '均衡', affinity: 'rapid',
       blurb: '刚刚破土的小小冒险家，什么都会一点，也什么都不怕。',
       style: '远近皆宜，适合第一次踏入萤野。',
       stats: { maxHp: 10, harvest: 10, attackSpeed: 5 },
@@ -113,7 +123,7 @@ window.BUD = window.BUD || {};
       seal: '芽'
     },
     {
-      id: 'lili', name: '栗栗', title: '铁壳守卫', badge: '坚韧',
+      id: 'lili', name: '栗栗', title: '铁壳守卫', badge: '坚韧', affinity: 'blade',
       blurb: '把整个秋天都背在身上的栗子骑士，脚步慢，却从不后退。',
       style: '贴近敌群，用生命与护甲换输出。',
       stats: { maxHp: 30, armor: 3, speed: -8, attackSpeed: -5 },
@@ -122,7 +132,7 @@ window.BUD = window.BUD || {};
       seal: '栗'
     },
     {
-      id: 'ying', name: '萤萤', title: '追光旅人', badge: '灵动',
+      id: 'ying', name: '萤萤', title: '追光旅人', badge: '灵动', affinity: 'element',
       blurb: '尾巴上挂着一盏小灯的夜行萤火，轻盈、敏锐，喜欢先发制人。',
       style: '保持距离，靠移速与闪避戏耍虫群。',
       stats: { speed: 15, dodge: 8, crit: 6, maxHp: -10 },
@@ -131,7 +141,7 @@ window.BUD = window.BUD || {};
       seal: '萤'
     },
     {
-      id: 'bao', name: '苞苞', title: '孢雾学者', badge: '灵巧',
+      id: 'bao', name: '苞苞', title: '孢雾学者', badge: '灵巧', affinity: 'rapid',
       blurb: '总在鼓捣花苞和孢子的年轻学者，相信知识与好装备一样重要。',
       style: '贴身喷射，享受攻速与成长滚雪球。',
       stats: { attackSpeed: 10, range: 10, regen: 1, luck: 15 },
@@ -140,7 +150,7 @@ window.BUD = window.BUD || {};
       seal: '苞'
     },
     {
-      id: 'jue', name: '老蕨', title: '逐雷猎手', badge: '爆发',
+      id: 'jue', name: '老蕨', title: '逐雷猎手', badge: '爆发', affinity: 'element',
       blurb: '在雷雨里走了半辈子的老蕨猎人，身子骨脆，却出手如雷。',
       style: '远程点杀，别让危险的家伙靠近。',
       stats: { damage: 20, maxHp: -15, critDmg: 25, harvest: -10 },
@@ -149,7 +159,7 @@ window.BUD = window.BUD || {};
       seal: '蕨'
     },
     {
-      id: 'ouou', name: '藕藕', title: '莲心守望', badge: '续航',
+      id: 'ouou', name: '藕藕', title: '莲心守望', badge: '续航', affinity: 'trick',
       blurb: '在水泽边守着最后一盏灯的白藕精灵，慢慢来，但从不放弃。',
       style: '把战场变成莲泽：贴近敌群，用减速与恢复打持久战。',
       stats: { maxHp: 20, regen: 1, attackSpeed: -4, speed: -5 },
@@ -159,7 +169,7 @@ window.BUD = window.BUD || {};
       trait: { id: 'lotus', name: '莲叶泽', desc: '受到伤害时在脚下展开半径 140 的莲叶水泽 3 秒：其中敌人移速 -20%，自己每秒回复 1.5 生命。冷却 8 秒。' }
     },
     {
-      id: 'zhusun', name: '竹荪', title: '空谷唤灵', badge: '召唤',
+      id: 'zhusun', name: '竹荪', title: '空谷唤灵', badge: '召唤', affinity: 'rapid',
       blurb: '披着网纱裙的竹林小巫师，一吹竹哨，就会有小竹灵从地里钻出来。',
       style: '召唤竹灵并肩作战，自己保持安全距离，让细密竹箭织成网。',
       stats: { attackSpeed: 8, range: 10, maxHp: -12, harvest: -10 },
@@ -169,7 +179,7 @@ window.BUD = window.BUD || {};
       trait: { id: 'summon', name: '竹灵', desc: '每 14 秒在身旁唤醒一株竹灵（最多 2 株、持续 10 秒）；每株每 1.4 秒向 420 范围内的最近敌人射出一支穿透竹箭，伤害为当前基础伤害的 80%。' }
     },
     {
-      id: 'songzhen', name: '松针', title: '琥珀猎匠', badge: '控场',
+      id: 'songzhen', name: '松针', title: '琥珀猎匠', badge: '控场', affinity: 'control',
       blurb: '总把猎物封在金色树脂里的老猎手，最懂得等待猎物露出破绽。',
       style: '先控再打：用封茧、减速与定身困住敌人，再把它们逐个击碎。',
       stats: { damage: 10, critDmg: 20, maxHp: -10, speed: -5 },
@@ -787,7 +797,7 @@ window.BUD = window.BUD || {};
     { id: 'survival', name: '生存', stats: ['maxHp', 'armor', 'regen', 'dodge', 'lifesteal', 'speed'] },
     { id: 'utility', name: '功能', stats: ['pickup', 'harvest'] }
   ];
-  // v5 平衡（手机 v3.5.0 / 电脑 v5.0.0-alpha2 共用同一组表值）：
+  // v5 平衡（手机 v3.5.0 / 电脑 v6.0.0-brotato1 共用同一组表值）：
   // UPGRADE_STAT_BUDGETS 只限制升级卡的累计贡献；UPGRADE_STAT_CAPS 是所有来源加完后的最终面板硬上限。
   B.UPGRADE_STAT_BUDGETS = { damage: 80, attackSpeed: 80, crit: 30, critDmg: 100, armor: 24, dodge: 20, lifesteal: 8, regen: 5, range: 80, harvest: 50, maxHp: 80, speed: 30, pickup: 100 };
   B.UPGRADE_STAT_CAPS = { damage: 150, attackSpeed: 120, crit: 60, critDmg: 200, armor: 40, dodge: 30, lifesteal: 12, regen: 8, range: 120, harvest: 100, maxHp: 260, speed: 45, pickup: 240, luck: 60 };
@@ -1200,6 +1210,7 @@ window.BUD = window.BUD || {};
   B.enemyRateMult = function (wave) { const n = Math.max(0, (wave || 1) - 1); return Math.min(2.05, 1 + 0.033 * n + 0.001 * n * n); };
   B.enemyActiveCapMax = function (profile) { return profile === 'low' ? 96 : (profile === 'balanced' ? 112 : 124); };
   B.isBossWave = function (wave) { return wave === 10 || wave === 20 || (wave > 20 && wave % 5 === 0); };
+  B.isHordeWave = function (wave) { return wave >= 5 && wave <= 19 && (wave - 5) % 4 === 0; };
   B.bossIdForWave = function (wave) { return wave === 10 ? 'boss_crown' : (wave === 20 || (wave > 20 && wave % 10 === 0) ? 'boss_final' : null); };
   B.BOSSES_BY_BIOME = { meadow: 'boss_crown', grove: 'boss_mother_umbrella', ember: 'boss_cinder_rhino', lake: 'boss_mirage_mother', sky: 'boss_star_moth' };
   B.bossForWave = function (wave, mapId) {

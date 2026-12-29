@@ -94,12 +94,9 @@
     return m;
   }
   function lamMat(color, emissive) {
-    // v5 Alpha 去AI化材质：全3D Lambert 塑料感改为带细颗粒/磨损的标准哑光材质，颜色略降饱和。
-    let base = color;
-    try { const cc = new THREE.Color(color); cc.lerp(new THREE.Color('#787462'), .065); base = cc; } catch (err) { base = color; }
-    const kind = emissive ? 'cap' : 'grain';
-    const m = new THREE.MeshStandardMaterial({ color: base, map: proceduralMap(kind), roughness: emissive ? .62 : .84, metalness: emissive ? .03 : .06 });
-    if (emissive) { m.emissive = new THREE.Color(emissive); m.emissiveIntensity = 0.26; }
+    // Brotato式卡通：圆润鲜艳、哑光平涂，不再用写实灰阶材质。
+    const m = new THREE.MeshLambertMaterial({ color });
+    if (emissive) { m.emissive = new THREE.Color(emissive); m.emissiveIntensity = 0.45; }
     return m;
   }
   function mesh(geo, mat, x, y, z, sx, sy, sz) {
@@ -348,22 +345,19 @@
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
       this.renderer.setSize(W, H, false);
       if ('outputEncoding' in this.renderer) this.renderer.outputEncoding = THREE.sRGBEncoding;
-      if ('toneMapping' in this.renderer && THREE.ACESFilmicToneMapping) {
-        this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        this.renderer.toneMappingExposure = .82;
-      }
+      if ('toneMapping' in this.renderer) this.renderer.toneMapping = THREE.NoToneMapping != null ? THREE.NoToneMapping : THREE.LinearToneMapping;
       this.scene = new THREE.Scene();
       this.camera = new THREE.PerspectiveCamera(this.settings.fov, W / H, 0.12, 110);
       this.camera.rotation.order = 'YXZ';
       this.scene.add(this.camera);
-      this.hemi = new THREE.HemisphereLight(0xb9eee2, 0x0a1c17, 0.74);
+      this.hemi = new THREE.HemisphereLight(0xb9eee2, 0x0a1c17, 0.95);
       this.scene.add(this.hemi);
-      this.sun = new THREE.DirectionalLight(0xffe5b0, 0.9);
+      this.sun = new THREE.DirectionalLight(0xffe5b0, 1.05);
       this.sun.position.set(-8, 13, 7); this.scene.add(this.sun);
-      this.rim = new THREE.DirectionalLight(0x6fe9d2, 0.42);
+      this.rim = new THREE.DirectionalLight(0x6fe9d2, 0.55);
       this.rim.position.set(11, 5, -12); this.scene.add(this.rim);
       // 参考图的手持武器有温润的月光高光：给第一人称武器加一盏短距离近景补光。
-      this.viewFill = new THREE.PointLight(0xffe8bd, .42, 2.8);
+      this.viewFill = new THREE.PointLight(0xffe8bd, .55, 2.8);
       this.viewFill.position.set(.15, .02, .15);
       this.camera.add(this.viewFill);
       this.worldGroup = new THREE.Group();
@@ -852,8 +846,6 @@
     }
 
     makeEnemy(e) {
-      if (e.kind === 'crawler' && !e.elite && !e.boss) return this.makeCrawlerReal(e);
-      if (e.kind === 'boss_mother_umbrella') return this.makeMotherUmbrellaReal(e);
       // v4.9 ModelFactory：按种类拆分身体 / 翼 / 足 / 盾 / 菌盖 / 光环；共享缓存几何与材质，程序化动画。
       const grp = new THREE.Group(), R = e.r * S, k = e.kind, boss = !!e.boss;
       const mat = this.enemyMaterial(e), refs = { body: null, bodyBaseY: 0, limbs: [], wings: [], aura: null, shield: null, hat: null };

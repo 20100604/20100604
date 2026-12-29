@@ -549,6 +549,7 @@
       run.spawnTimer = 0.55;
       run.bossSpawned = false;
       run.bossWarned = false;
+      run.horde = B.isHordeWave(wave);
       run.overtime = false;
       run.dashCd = 0;
       run.invuln = 0.9;
@@ -599,8 +600,8 @@
       if ((this.meta.bestWave || 0) < wave) { this.meta.bestWave = wave; this.saveMeta(); }
       this.setState('wave');
       const biome = B.BIOMES[this.biome];
-      const sub = B.isBossWave(wave) ? `${biome.name} · 首领正在苏醒…` : biome.subtitle;
-      if (this.cb.onBanner) this.cb.onBanner(`第 ${wave} 波`, sub, B.isBossWave(wave) ? 'boss' : 'wave');
+      const sub = B.isBossWave(wave) ? `${biome.name} · 首领正在苏醒…` : (run.horde ? `${biome.name} · 兽潮来袭 · 大量敌人正在聚集` : biome.subtitle);
+      if (this.cb.onBanner) this.cb.onBanner(`第 ${wave} 波`, sub, B.isBossWave(wave) ? 'boss' : (run.horde ? 'danger' : 'wave'));
       B.audio.sfx('waveStart');
       if (this.cb.onHud) this.cb.onHud(this);
     }
@@ -2415,7 +2416,7 @@
     activeEnemyCap(wave) {
       // v5：PC 与清晰档允许更高的同屏压力；流畅/均衡手机按档位封顶，防止特效与 AI 过载。
       const profile = this.mobile ? this.mobileProfile : 'high';
-      return Math.min(B.enemyActiveCapMax(profile), 28 + Math.floor(4.8 * wave));
+      return Math.min(B.enemyActiveCapMax(profile), 28 + Math.floor(4.8 * wave) + (this.run && this.run.horde ? 14 : 0));
     }
 
     updateSpawning(dt) {
@@ -2453,7 +2454,7 @@
       if (run.waveTime >= dur - 0.25) return;
       const ramp = clamp((wave - 1) / 5, 0, 1);
       const spawnScale = 1 + (diff.spawn - 1) * ramp;
-      const interval = Math.max(0.30, 1.08 - 0.024 * (wave - 1)) / B.enemyRateMult(wave) / spawnScale;
+      const interval = Math.max(0.30, 1.08 - 0.024 * (wave - 1)) / B.enemyRateMult(wave) / spawnScale * (run.horde ? .72 : 1);
       const cap = this.activeEnemyCap(wave);
       run.spawnTimer -= dt;
       let guard = 0;
@@ -2468,7 +2469,7 @@
       const cap = this.activeEnemyCap(wave);
       const space = cap - this.enemies.length;
       if (space <= 0) return;
-      const n = Math.min(space, 1 + Math.floor((wave - 1) / 3) + (Math.random() < 0.45 ? 1 : 0));
+      const n = Math.min(space, 1 + Math.floor((wave - 1) / 3) + (Math.random() < 0.45 ? 1 : 0) + (run.horde ? 1 : 0));
       const pool = B.getSpawnPool(wave, run.mapId);
       // 在主角周围一圈稍远的位置撕开裂隙，让第一波很快就有事可做。
       // 如果主角贴着墙角，则退回边缘生成，避免把怪物直接刷在脸上。
@@ -2597,6 +2598,8 @@
       const sc = B.weaponSchoolCounts(run.inventory);
       if (def.school === 'trick' && sc.trick >= 2) m *= 1.10;
       if (def.school === 'blast' && sc.blast >= 2) m *= 1.10;
+      // Brotato式本命流派：每位芽斗士初始武器所属流派，其武器伤害额外 +15%。
+      if (run.character && run.character.affinity === def.school) m *= 1.15;
       return m;
     }
 

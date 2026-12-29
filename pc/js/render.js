@@ -2104,7 +2104,6 @@
       g.scale(s, s);
       g.lineCap = 'round';
       g.lineJoin = 'round';
-      if (ch.id === 'aya') { this.drawAyaRealistic(g, ch, t, opts); g.restore(); return; }
       // v3.6 角色微动画：以脚底为轴的呼吸摇摆 + 偶发眨眼（只改绘制，不改命中框）。
       const idleT = t * 1.8 + ((ch.id && ch.id.charCodeAt(0)) || 0);
       const blink = Math.abs(Math.sin(t * 0.83 + ((ch.id && ch.id.charCodeAt(1)) || 0) * 0.7)) > 0.992 ? 0.16 : 1;
@@ -2446,6 +2445,49 @@
       g.beginPath(); g.moveTo(-12, 5); g.lineTo(-15, -7); g.lineTo(-6, -2); g.lineTo(0, -11); g.lineTo(6, -2); g.lineTo(15, -7); g.lineTo(12, 5); g.closePath();
       g.fill(); g.stroke();
       g.fillStyle = '#fff3b0'; circle(g, 0, 0, 2); g.fill();
+      g.restore();
+    },
+
+    drawCrawlerReal(g, e, pal, t) {
+      // v5 Alpha 2D同步：写实去AI化的腐木象鼻虫。湿甲壳分节、六足、苔背、小复眼；去掉荧光大眼/粗黑描边。
+      const r = Math.max(14, e.r || 17), wob = Math.sin(t * 4.5 + e.seed) * .035;
+      g.save(); g.scale(1 + wob, 1 - wob);
+      g.fillStyle = 'rgba(0,0,0,.28)'; ellipse(g, 0, r * .86, r * .93, r * .28); g.fill();
+      const legMat = '#342e25';
+      g.strokeStyle = legMat; g.lineWidth = 2.15; g.lineCap = 'round';
+      for (const sx of [-1, 1]) for (let k = 0; k < 3; k++) {
+        const yy = -r * .42 + k * r * .37;
+        g.beginPath(); g.moveTo(sx * r * .48, yy); g.lineTo(sx * r * .74, yy + r * .16); g.lineTo(sx * r * .88, yy + r * .29); g.stroke();
+        g.fillStyle = '#4e4537'; circle(g, sx * r * .74, yy + r * .16, 1.35); g.fill();
+      }
+      g.strokeStyle = '#3d3529'; g.lineWidth = 1.4;
+      for (const sx of [-1, 1]) { g.beginPath(); g.moveTo(sx * r * .22, -r * .78); g.quadraticCurveTo(sx * r * .34, -r * 1.16, sx * r * .42, -r * 1.32); g.stroke(); }
+      const grd = g.createLinearGradient(0, -r, 0, r);
+      grd.addColorStop(0, '#75654d'); grd.addColorStop(.42, '#554a39'); grd.addColorStop(1, '#2e2b23');
+      g.fillStyle = grd; g.strokeStyle = '#24251f'; g.lineWidth = 1.5;
+      ellipse(g, 0, r * .08, r * .62, r * .88); g.fill(); g.stroke();
+      // 背甲分节
+      for (let i = 0; i < 3; i++) {
+        const yy = -r * .28 + i * r * .33;
+        g.fillStyle = i === 0 ? '#6d5d47' : (i === 1 ? '#514637' : '#3b342a');
+        g.strokeStyle = 'rgba(25,24,20,.65)'; g.lineWidth = 1.0;
+        g.beginPath(); g.ellipse(0, yy, r * (.48 + i * .035), r * .26, 0, 0, TAU); g.fill(); g.stroke();
+        g.strokeStyle = 'rgba(222,198,152,.18)'; g.lineWidth = .85;
+        g.beginPath(); g.arc(-r * .1, yy - 1, r * .3, Math.PI * 1.05, Math.PI * 1.72); g.stroke();
+      }
+      // 苔背与小伞菌
+      g.fillStyle = 'rgba(83,102,69,.72)'; ellipse(g, r * .25, r * .1, r * .23, r * .16); g.fill();
+      g.fillStyle = '#887f6c'; g.beginPath(); g.arc(-r * .26, r * .34, r * .105, Math.PI, TAU); g.fill();
+      g.strokeStyle = '#756850'; g.lineWidth = 1.1; g.beginPath(); g.moveTo(-r * .26, r * .34); g.lineTo(-r * .29, r * .47); g.stroke();
+      // 头部
+      g.fillStyle = '#463f32'; g.strokeStyle = '#24251f'; g.lineWidth = 1.3;
+      ellipse(g, 0, -r * .76, r * .36, r * .3); g.fill(); g.stroke();
+      for (const sx of [-1, 1]) {
+        g.fillStyle = '#191b15'; ellipse(g, sx * r * .17, -r * .83, r * .065, r * .085); g.fill();
+        g.fillStyle = 'rgba(211,178,117,.9)'; circle(g, sx * r * .17 + r * .015, -r * .85, r * .022); g.fill();
+        g.strokeStyle = '#777061'; g.lineWidth = 1.35; g.beginPath(); g.moveTo(sx * r * .1, -r * .95); g.lineTo(sx * r * .2, -r * 1.08); g.stroke();
+      }
+      g.fillStyle = 'rgba(218,200,162,.16)'; ellipse(g, -r * .16, -r * .12, r * .15, r * .3); g.fill();
       g.restore();
     },
 

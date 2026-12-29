@@ -66,7 +66,6 @@
   }
   function avatarSvg(ch) {
     const p = ch.palette, key = ch.id, id = ch.id + '_' + (++avatarSeq);
-    if (key === 'aya') return ayaRealAvatarSvg(ch);
     const defs = `
       <defs>
         <radialGradient id="ag-halo-${id}" cx="50%" cy="36%" r="62%">
@@ -447,6 +446,7 @@
       const w = B.WEAPON_BY_ID[ch.weapon], sw = B.WEAPON_SCHOOLS[w.school];
       const chips = Object.entries(ch.stats).map(([k, v]) => { const m = B.STAT_META[k]; const shown = k === 'maxHp' ? (v / B.HP_UNIT).toFixed(1) : v; return `<span class="hc-stat"><i>${k === 'maxHp' ? '额外生命' : m.name}</i><b>${Number(shown) > 0 ? '+' : ''}${shown}${m.unit}</b></span>`; }).join('');
       const sk = ch.skill, tr = ch.trait;
+      const aff = B.WEAPON_SCHOOLS[ch.affinity];
       host.style.setProperty('--ha', ch.palette.accent || '#ffe29a');
       host.style.setProperty('--hb', ch.palette.body || '#7ce6a0');
       host.style.setProperty('--hc', ch.palette.dark || '#175844');
@@ -454,7 +454,7 @@
         <div class="hc-stage">
           <span class="hc-moon"></span><span class="hc-aura"></span>
           <div class="hc-portrait">${avatarSvg(ch)}</div>
-          <div class="hc-identity"><span class="hc-kicker">芽斗士档案 · ${ch.title || ''}</span><h3>${ch.name}</h3><p class="hc-blurb">${ch.blurb || ch.style || ''}</p><div class="hc-stats"><span class="hc-stat"><i>基础生命</i><b>${B.BASE_HP_DISPLAY}.0</b></span>${chips}</div></div>
+          <div class="hc-identity"><span class="hc-kicker">芽斗士档案 · ${ch.title || ''}</span><h3>${ch.name}</h3><p class="hc-blurb">${ch.blurb || ch.style || ''}</p><div class="hc-stats"><span class="hc-stat"><i>基础生命</i><b>${B.BASE_HP_DISPLAY}.0</b></span>${chips}${aff ? `<span class="hc-stat hc-affinity"><i>本命流派</i><b>${aff.glyph} ${aff.name} · 伤害 +15%</b></span>` : ''}</div></div>
           <div class="hc-weapon"><span class="hc-wicon">${iconOfWeapon(w.id)}</span><span><i>初始武器</i><b>${w.name}</b><small>${w.tag || ''}${sw ? ' · ' + sw.glyph + sw.name + '流派' : ''}</small></span></div>
         </div>
         ${sk ? `<article class="hc-skill active" aria-label="专属主动技能"><div class="hc-skill-head"><span class="hc-skill-emblem">${sk.name.slice(0,1)}</span><div><i>专属主动技能</i><h4>${sk.name}</h4></div><kbd>F</kbd><em>${sk.cd} 秒冷却</em></div><p>${sk.desc}</p><footer><span>技能钮 · 每波开场就绪</span><b>点击开始时可释放</b></footer></article>` : ''}
