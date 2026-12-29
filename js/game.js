@@ -364,7 +364,7 @@
         mechanicCounters: { echo: 0, cloudpiercer: 0, firefly: 0, overbloomAccum: 0, overbloomTick: 0 },
         shield: 0, shieldTime: 0, lastAttackBase: 8,
         levelChoices: [],
-        gold: 12, hp: 1, maxHp: 1, stats: {}, selectedWeapon: 0,
+        gold: 12 + ((character.special && character.special.startGold) || 0), hp: 1, maxHp: 1, stats: {}, selectedWeapon: 0,
         statBonus: {}, items: [], inventory: [],
         wave: 1, waveTime: 0, waveDuration: B.waveDuration(1),
         traitCd: 0, resonance: 0, summons: [], summonCd: 0.8,
@@ -528,8 +528,9 @@
       if ((this.meta.bestWave || 0) < wave) { this.meta.bestWave = wave; this.saveMeta(); }
       this.setState('wave');
       const biome = B.BIOMES[this.biome];
-      const sub = B.isBossWave(wave) ? `${biome.name} · 首领正在苏醒…` : (run.horde ? `${biome.name} · 兽潮来袭 · 大量敌人正在聚集` : biome.subtitle);
-      if (this.cb.onBanner) this.cb.onBanner(`第 ${wave} 波`, sub, B.isBossWave(wave) ? 'boss' : (run.horde ? 'danger' : 'wave'));
+      const wTheme = B.WAVE_THEMES && B.WAVE_THEMES[wave];
+      const sub = B.isBossWave(wave) ? `${biome.name} · 首领正在苏醒…` : (run.horde ? `${biome.name} · 兽潮来袭 · 大量敌人正在聚集` : (wTheme ? `${biome.name} · ${wTheme.name} · 敌人组合发生变化` : biome.subtitle));
+      if (this.cb.onBanner) this.cb.onBanner(`第 ${wave} 波`, sub, B.isBossWave(wave) ? 'boss' : ((run.horde || wTheme) ? 'danger' : 'wave'));
       B.audio.sfx('waveStart');
       if (this.cb.onHud) this.cb.onHud(this);
     }
@@ -565,7 +566,8 @@
         this.recalcStats(false);
       }
       this.addFxRing(run.player.x, run.player.y, 18, 150, 0.55, '#baffd9');
-      const bonus = 5 + Math.floor((run.wave - 1) * 1.2);
+      const endTheme = B.WAVE_THEMES && B.WAVE_THEMES[run.wave];
+      const bonus = 5 + Math.floor((run.wave - 1) * 1.2) + (run.horde ? 4 + Math.floor(run.wave / 2) : 0) + (endTheme ? 2 : 0);
       this.addGold(bonus, true);
       run.wavesCleared = run.wave;
       run.lastSummary = {
@@ -575,7 +577,7 @@
       run.waveEndTimer = 0.95;
       this.saveMeta();
       this.setState('waveend');
-      if (this.cb.onBanner) this.cb.onBanner('波次肃清', `第 ${run.wave} 波完成 · 灵砂 +${run.waveGold}`, 'clear');
+      if (this.cb.onBanner) this.cb.onBanner('波次肃清', `第 ${run.wave} 波完成 · 灵砂 +${run.waveGold} · 波末奖励 +${bonus}`, 'clear');
       B.audio.sfx('waveClear');
     }
 
@@ -1497,7 +1499,12 @@
     canAcquireWeapon(id, tier) {
       const run = this.run;
       if (!run) return false;
-      if (run.inventory.length < 6) return true;
+      const def = WEAPON_BY_ID[id], sp = run.character && run.character.special || {};
+      if (!def) return false;
+      if (sp.allowedTypes && !sp.allowedTypes.includes(def.type)) return false;
+      if (sp.allowedSchools && !sp.allowedSchools.includes(def.school)) return false;
+      const cap = sp.maxWeapons || 6;
+      if (run.inventory.length < cap) return true;
       return run.inventory.some(w => w.id === id && w.tier === tier && w.tier < 3);
     }
 
@@ -1566,7 +1573,7 @@
     }
 
     /* ---------------- 商店 ---------------- */
-    rollTier(clearedWave, luck) {
+    shopTierWeights(clearedWave, luck) {
       const t = Math.max(1, clearedWave);
       const w = [
         Math.max(0.08, 0.82 - t * 0.05),
@@ -1579,7 +1586,12 @@
         w[3] = Math.max(0, w[3] + luck * 0.0012);
       }
       const total = w.reduce((a, b) => a + b, 0);
-      let r = Math.random() * total;
+      return w.map(x => x / total);
+    }
+
+    rollTier(clearedWave, luck) {
+      const w = this.shopTierWeights(clearedWave, luck);
+      let r = Math.random();
       for (let i = 0; i < 4; i++) { r -= w[i]; if (r <= 0) return i; }
       return 0;
     }
@@ -1587,7 +1599,7 @@
     rollOffer(clearedWave, exclusions, forceKind, allowEcho) {
       const run = this.run;
       const luck = run.stats.luck || 0;
-      const full = run.inventory.length >= 6;
+      const full = run.inventory.length >= ((run.character && run.character.special && run.character.special.maxWeapons) || 6);
       const ownedMatch = run.inventory.filter(w => w.tier < 3 && this.canAcquireWeapon(w.id, w.tier));
       // v4.5 回响：每间补给站最多触发一次，同种买得越多、越常出现同品级可合成武器。
       if (allowEcho && !this._echoTried && forceKind !== 'item') {
@@ -1780,6 +1792,17 @@
       this.setState('shop');
     }
 
+    shopRerollCost(run) {
+      const base = 3 + ((this.shop && this.shop.rerolls) || 0) * 2;
+      const disc = (run.character && run.character.special && run.character.special.rerollDiscount) || 0;
+      return Math.max(1, base - disc);
+    }
+
+    shopHealPrice(run) {
+      const disc = (run.character && run.character.special && run.character.special.healDiscount) || 0;
+      return Math.max(1, ((this.shop && this.shop.healPrice) || 5) - disc);
+    }
+
     buyOffer(index) {
       if (this.state !== 'shop' || !this.shop || !this.run) return false;
       const run = this.run, offer = this.shop.offers[index];
@@ -1789,7 +1812,12 @@
         return false;
       }
       if (offer.kind === 'weapon' && !this.canAcquireWeapon(offer.baseId, offer.tier)) {
-        if (this.cb.onToast) this.cb.onToast('武器栏已满（6/6）。购买同名同品质武器即可自动合成，或先看看奇物。', 'warn');
+        const sp = (run.character && run.character.special) || {};
+        const cap = sp.maxWeapons || 6;
+        if (this.cb.onToast) {
+          const limit = run.inventory.length >= cap ? `武器栏已满（${cap}/${cap}）` : '当前职业无法装备此武器';
+          this.cb.onToast(`${limit}。购买同名同品质武器即可自动合成，或先看看奇物。`, 'warn');
+        }
         return false;
       }
       run.gold -= offer.price;
@@ -1813,13 +1841,14 @@
     rerollShop() {
       if (this.state !== 'shop' || !this.shop || !this.run) return false;
       const shop = this.shop, run = this.run;
-      if (run.gold < shop.rerollCost) {
+      const rerollCost = this.shopRerollCost(run);
+      if (run.gold < rerollCost) {
         if (this.cb.onToast) this.cb.onToast('灵砂不够刷新货架了。', 'warn');
         return false;
       }
-      run.gold -= shop.rerollCost;
+      run.gold -= rerollCost;
       shop.rerolls++;
-      shop.rerollCost = 3 + shop.rerolls * 2;
+      shop.rerollCost = this.shopRerollCost(run);
       const kept = [];
       const ex = { weaponBases: new Set(), items: new Set() };
       for (let i = 0; i < 4; i++) {
@@ -1852,7 +1881,8 @@
       if (this.state !== 'shop' || !this.shop || !this.run) return false;
       const shop = this.shop, run = this.run;
       if (shop.healUsed) return false;
-      if (run.gold < shop.healPrice) {
+      const healPrice = this.shopHealPrice(run);
+      if (run.gold < healPrice) {
         if (this.cb.onToast) this.cb.onToast('灵砂不够买药草茶了。', 'warn');
         return false;
       }
@@ -1860,7 +1890,7 @@
         if (this.cb.onToast) this.cb.onToast('生命已经满满的啦。', 'info');
         return false;
       }
-      run.gold -= shop.healPrice;
+      run.gold -= healPrice;
       shop.healUsed = true;
       const heal = Math.ceil(run.maxHp * 0.25);
       const got = this.healPlayer(heal, true);
@@ -2272,6 +2302,14 @@
       return Math.min(B.enemyActiveCapMax(profile), 28 + Math.floor(4.8 * wave) + (this.run && this.run.horde ? 14 : 0));
     }
 
+    themedSpawnPool(wave, mapId) {
+      const pool = B.getSpawnPool(wave, mapId);
+      const th = B.WAVE_THEMES && B.WAVE_THEMES[wave];
+      if (!th) return pool;
+      // Brotato式主题波：把对应敌人权重拉高，其它敌人降低，形成可辨认的波次组合。
+      return pool.map(([id, w]) => [id, w * (th.kinds.includes(id) ? 2.6 : .78)]);
+    }
+
     updateSpawning(dt) {
       const run = this.run;
       const wave = run.wave;
@@ -2297,7 +2335,7 @@
       for (const ev of run.eliteSchedule) {
         if (!ev.done && run.waveTime >= ev.t) {
           ev.done = true;
-          const pool = B.getSpawnPool(wave, run.mapId);
+          const pool = this.themedSpawnPool(wave, run.mapId);
           const kind = weightedPick(pool.filter(p => p[0] !== 'spitter' && p[0] !== 'bomber')) || pool[0][0];
           const pos = this.randomEdgePoint(52, 260);
           const e = this.spawnEnemy(kind, pos.x, pos.y, { elite: true, spawnT: 0.95 });
@@ -2323,7 +2361,7 @@
       const space = cap - this.enemies.length;
       if (space <= 0) return;
       const n = Math.min(space, 1 + Math.floor((wave - 1) / 3) + (Math.random() < 0.45 ? 1 : 0) + (run.horde ? 1 : 0));
-      const pool = B.getSpawnPool(wave, run.mapId);
+      const pool = this.themedSpawnPool(wave, run.mapId);
       // 在主角周围一圈稍远的位置撕开裂隙，让第一波很快就有事可做。
       // 如果主角贴着墙角，则退回边缘生成，避免把怪物直接刷在脸上。
       const pp = run.player;
@@ -2451,6 +2489,7 @@
       if (def.school === 'trick' && sc.trick >= 2) m *= 1.10;
       if (def.school === 'blast' && sc.blast >= 2) m *= 1.10;
       if (run.character && run.character.affinity === def.school) m *= 1.15;
+      if (run.character && run.character.special && run.character.special.weaponDamageMult) m *= run.character.special.weaponDamageMult;
       return m;
     }
 

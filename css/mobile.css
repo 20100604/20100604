@@ -657,6 +657,7 @@ body.portrait-play .m-home-foot { text-align: center; font-size: 9px; white-spac
 .m-cs-hero h3 { margin: 0; font-size: 21px; line-height: 1.1; font-weight: 900; color: #f4fff5; }
 .m-cs-hero p { margin: 2px 0 4px; font-size: 9.5px; line-height: 1.4; color: #9dbeb3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .m-cs-stats { display: flex; flex-wrap: wrap; gap: 3px; }
+.m-cs-rule { margin-top: 4px; font-size: 9.5px; line-height: 1.4; color: #ffd98a; font-weight: 700; letter-spacing: .01em; }
 .m-cs-stats .m-stat { min-height: 0; padding: 2px 4px; font-size: 8px; }
 .m-cs-skill { display: flex; flex-direction: column; gap: 4px; padding: 10px 11px; border-radius: 15px; border: 1px solid rgba(255, 225, 155, .32); background: linear-gradient(145deg, rgba(78, 58, 25, .65), rgba(8, 28, 27, .8)); }
 .m-cs-skill.passive { border-color: rgba(132, 232, 200, .28); background: linear-gradient(145deg, rgba(18, 66, 54, .72), rgba(6, 26, 27, .82)); }

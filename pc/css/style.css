@@ -1381,6 +1381,10 @@ kbd {
 .hc-stat b { font-size: 10px; color: #f7e2a1; }
 .hc-stat.hc-affinity { border-color: rgba(255,225,154,.38); background: rgba(255,225,154,.09); }
 .hc-stat.hc-affinity b { color: #ffe6a3; }
+.hc-rule { margin: 7px 0 0; font-size: 10.5px; line-height: 1.5; letter-spacing: .02em; color: #ffd98a; text-shadow: 0 1px 4px rgba(20,12,0,.6); }
+.hc-rule i { font-style: normal; margin-right: 5px; color: #fff0b8; }
+.shop-card.restricted { opacity: .58; }
+.shop-card.restricted .shop-art { filter: grayscale(.55); }
 .hc-weapon { position: relative; z-index: 2; display: flex; align-items: center; gap: 8px; margin-top: 7px; padding: 5px 9px; border-radius: 11px; background: rgba(0,0,0,.2); border: 1px solid rgba(170,238,213,.1); max-width: 100%; }
 .hc-wicon { width: 31px; height: 31px; flex: 0 0 31px; border-radius: 8px; padding: 2px; background: rgba(255,255,255,.06); }
 .hc-wicon svg { width: 100%; height: 100%; }

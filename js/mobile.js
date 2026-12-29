@@ -661,10 +661,10 @@
       const chars = B.CHARACTERS.map(c => `<button class="m-pick m-char ${c.id === ch.id ? 'on' : ''}" type="button" data-mact="char" data-id="${c.id}"><span class="m-char-art">${B.avatarSvg(c)}</span><span class="m-char-info"><b>${esc(c.name)}<em>${esc(c.title || c.badge || '')}</em></b><span class="m-char-stats">${statsHtml(c.stats)}</span></span></button>`).join('');
       const diffs = B.DIFFICULTIES.map(d => `<button class="m-pick ${d.id === diff.id ? 'on' : ''}" type="button" data-mact="diff" data-id="${d.id}"><b>${esc(d.name)}</b><small>${esc(d.tag || '')}</small></button>`).join('');
       const maps = guard ? '' : `<section class="m-setup-group"><label>世界</label><div class="m-pick-row">${B.MAP_IDS.map(id => { const b = B.BIOMES[id]; return `<button class="m-pick m-map-pick ${id === app.selectedMap ? 'on' : ''}" type="button" data-mact="map" data-id="${id}" style="--mt:${b.top};--mb:${b.bottom};--ml:${b.line};--mg:${b.glow}"><span class="m-map-thumb"><i></i></span><b>${esc(b.name)}</b><small>${esc((b.subtitle || '').split(' · ')[0])}</small></button>`; }).join('')}</div></section>`;
-      const hint = guard ? '守卫整备：进入后先布置防线与防护塔，再迎击敌潮。' : `${ch.style || ''} ${diff.desc || ''}${endless ? ' 无尽试炼：没有终点波次，20波后每5波循环域主、每10波终焉首领。' : ''}`;
+      const hint = guard ? '守卫整备：进入后先布置防线与防护塔，再迎击敌潮。' : `${ch.ruleText ? '【' + ch.ruleText + '】 ' : ''}${ch.style || ''} ${diff.desc || ''}${endless ? ' 无尽试炼：没有终点波次，20波后每5波循环域主、每10波终焉首领。' : ''}`;
       const chWeapon = B.WEAPON_BY_ID[ch.weapon], chSchool = chWeapon && B.WEAPON_SCHOOLS[chWeapon.school];
       const chStage = `<div class="m-char-stage" style="--ca:${ch.palette.accent};--cb:${ch.palette.body}">
-        <div class="m-cs-hero"><div class="m-cs-art">${B.avatarSvg(ch)}</div><div><span class="m-kicker">芽斗士档案 · ${esc(ch.title || '')}</span><h3>${esc(ch.name)}</h3><p>${esc(ch.blurb || ch.style || '')}</p><div class="m-cs-stats"><span class="m-pos">基础生命 ${B.BASE_HP_DISPLAY}.0</span>${statsHtml(ch.stats)}</div></div></div>
+        <div class="m-cs-hero"><div class="m-cs-art">${B.avatarSvg(ch)}</div><div><span class="m-kicker">芽斗士档案 · ${esc(ch.title || '')}</span><h3>${esc(ch.name)}</h3><p>${esc(ch.blurb || ch.style || '')}</p><div class="m-cs-stats"><span class="m-pos">基础生命 ${B.BASE_HP_DISPLAY}.0</span>${statsHtml(ch.stats)}</div>${ch.ruleText ? `<div class="m-cs-rule">✦ ${esc(ch.ruleText)}</div>` : ''}</div></div>
         ${ch.skill ? `<article class="m-cs-skill active"><div class="m-cs-skill-head"><span>${esc(ch.skill.name.slice(0,1))}</span><div><i>专属主动技能 · F / 技能钮</i><b>${esc(ch.skill.name)}</b></div><em>${ch.skill.cd}s 冷却</em></div><p>${esc(ch.skill.desc)}</p></article>` : ''}
         ${ch.trait ? `<article class="m-cs-skill passive"><div class="m-cs-skill-head"><span>${esc(ch.trait.name.slice(0,1))}</span><div><i>固有被动技能 · 不可替换</i><b>${esc(ch.trait.name)}</b></div><em>全程生效</em></div><p>${esc(ch.trait.desc)}</p></article>` : ''}
         <div class="m-cs-weapon"><span>${chWeapon ? B.WEAPON_ICONS[chWeapon.id] || '' : ''}</span><div><i>初始武器</i><b>${esc(chWeapon ? chWeapon.name : '')}</b><small>${esc(chWeapon ? chWeapon.tag : '')}${chSchool ? ' · ' + chSchool.glyph + chSchool.name + '流派' : ''}</small></div></div>
@@ -707,7 +707,10 @@
       const can = o.kind !== 'weapon' || this.game.canAcquireWeapon(o.baseId, o.tier);
       const merge = o.kind === 'weapon' && run.inventory.some(w => w.id === o.baseId && w.tier === o.tier && w.tier < 3);
       const disabled = o.bought || !goldOk || !can;
-      const label = o.bought ? '已购买' : !goldOk ? '灵砂不足' : !can ? '武器栏已满' : merge ? '购买并升阶' : '购买';
+      const sp = (run.character && run.character.special) || {};
+      const wdef = o.kind === 'weapon' ? B.WEAPON_BY_ID[o.baseId] : null;
+      const restricted = !!(wdef && ((sp.allowedTypes && !sp.allowedTypes.includes(wdef.type)) || (sp.allowedSchools && !sp.allowedSchools.includes(wdef.school))));
+      const label = o.bought ? '已购买' : !goldOk ? '灵砂不足' : !can ? (restricted ? '职业无法装备' : '武器栏已满') : merge ? '购买并升阶' : '购买';
       const lock = o.bought ? '' : `<button class="m-lock ${o.locked ? 'on' : ''}" type="button" data-mact="lock" data-i="${i}">${o.locked ? '已锁' : '锁定'}</button>`;
       return `<article class="m-offer" style="--tier:${ti.color}">
         <div class="m-offer-top"><span class="m-tier">${ti.short} ${ti.name}</span><span>${esc(kind)}</span>${lock}</div>
@@ -720,11 +723,13 @@
       const game = this.game, s = game.shop, run = game.run;
       if (!s) return '';
       const guard = run.mode === 'guard';
-      const healLabel = s.healUsed ? '药草茶已饮' : `药草茶 +25% · ✦${s.healPrice}`;
+      const healPrice = game.shopHealPrice(run), rerollPrice = game.shopRerollCost(run);
+      const healLabel = s.healUsed ? '药草茶已饮' : `药草茶 +25% · ✦${healPrice}`;
+      const wcap = (run.character.special && run.character.special.maxWeapons) || 6;
       return `<section class="m-page m-shop">
-        <header class="m-bar"><div><span class="m-kicker">${guard ? '守卫补给站' : '森间补给站'}</span><b>${guard ? `第 ${run.wave} 波整备` : `第 ${s.nextWave || run.wave + 1} 波前`}</b></div><span class="m-note">生命 ${B.fmtHp(run.hp)}/${B.fmtHp(run.maxHp)} · 物价 ×${B.shopInflation(s.nextWave || run.wave + 1).toFixed(2)} · 武器 ${run.inventory.length}/6</span><span class="m-gold">✦ ${run.gold}</span></header>
+        <header class="m-bar"><div><span class="m-kicker">${guard ? '守卫补给站' : '森间补给站'}</span><b>${guard ? `第 ${run.wave} 波整备` : `第 ${s.nextWave || run.wave + 1} 波前`}</b></div><span class="m-note">生命 ${B.fmtHp(run.hp)}/${B.fmtHp(run.maxHp)} · 物价 ×${B.shopInflation(s.nextWave || run.wave + 1).toFixed(2)} · 武器 ${run.inventory.length}/${wcap}</span><span class="m-gold">✦ ${run.gold}</span></header>
         <div class="m-offer-strip">${s.offers.map((o, i) => this.offerHtml(o, i)).join('')}</div>
-        <footer class="m-foot m-shop-foot"><button class="m-pill" type="button" data-mact="reroll">刷新货架 <b>✦${s.rerollCost}</b></button><button class="m-pill" type="button" data-mact="heal" ${s.healUsed || run.hp >= run.maxHp ? 'disabled' : ''}>${healLabel}</button><button class="m-btn primary" type="button" data-mact="next">${guard ? '返回守卫整备' : `前往第 ${s.nextWave || run.wave + 1} 波`} <i>→</i></button></footer>
+        <footer class="m-foot m-shop-foot"><button class="m-pill" type="button" data-mact="reroll">刷新货架 <b>✦${rerollPrice}</b></button><button class="m-pill" type="button" data-mact="heal" ${s.healUsed || run.hp >= run.maxHp ? 'disabled' : ''}>${healLabel}</button><button class="m-btn primary" type="button" data-mact="next">${guard ? '返回守卫整备' : `前往第 ${s.nextWave || run.wave + 1} 波`} <i>→</i></button></footer>
       </section>`;
     }
 

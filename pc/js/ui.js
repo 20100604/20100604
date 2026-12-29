@@ -454,7 +454,7 @@
         <div class="hc-stage">
           <span class="hc-moon"></span><span class="hc-aura"></span>
           <div class="hc-portrait">${avatarSvg(ch)}</div>
-          <div class="hc-identity"><span class="hc-kicker">芽斗士档案 · ${ch.title || ''}</span><h3>${ch.name}</h3><p class="hc-blurb">${ch.blurb || ch.style || ''}</p><div class="hc-stats"><span class="hc-stat"><i>基础生命</i><b>${B.BASE_HP_DISPLAY}.0</b></span>${chips}${aff ? `<span class="hc-stat hc-affinity"><i>本命流派</i><b>${aff.glyph} ${aff.name} · 伤害 +15%</b></span>` : ''}</div></div>
+          <div class="hc-identity"><span class="hc-kicker">芽斗士档案 · ${ch.title || ''}</span><h3>${ch.name}</h3><p class="hc-blurb">${ch.blurb || ch.style || ''}</p><div class="hc-stats"><span class="hc-stat"><i>基础生命</i><b>${B.BASE_HP_DISPLAY}.0</b></span>${chips}${aff ? `<span class="hc-stat hc-affinity"><i>本命流派</i><b>${aff.glyph} ${aff.name} · 伤害 +15%</b></span>` : ''}</div>${ch.ruleText ? `<p class="hc-rule"><i>✦</i>${ch.ruleText}</p>` : ''}</div>
           <div class="hc-weapon"><span class="hc-wicon">${iconOfWeapon(w.id)}</span><span><i>初始武器</i><b>${w.name}</b><small>${w.tag || ''}${sw ? ' · ' + sw.glyph + sw.name + '流派' : ''}</small></span></div>
         </div>
         ${sk ? `<article class="hc-skill active" aria-label="专属主动技能"><div class="hc-skill-head"><span class="hc-skill-emblem">${sk.name.slice(0,1)}</span><div><i>专属主动技能</i><h4>${sk.name}</h4></div><kbd>F</kbd><em>${sk.cd} 秒冷却</em></div><p>${sk.desc}</p><footer><span>技能钮 · 每波开场就绪</span><b>点击开始时可释放</b></footer></article>` : ''}
@@ -1516,13 +1516,16 @@
       u.shopGold.textContent = String(run.gold);
       u.shopLevel.textContent = `${run.character.name} · Lv.${run.level}`;
       const s = run.lastSummary;
+      const tw = this.game.shopTierWeights(shop.clearedWave, run.stats.luck || 0);
+      const tierText = tw.map((p, i) => p > 0 ? `${B.TIERS[i].name} ${Math.round(p * 100)}%` : null).filter(Boolean).join(' / ');
       u.shopSummary.innerHTML = (s
         ? `<span><i>击败</i><b>${s.kills}</b></span><span><i>收集</i><b>${s.gold} 灵砂</b></span><span><i>用时</i><b>${Math.round(s.time)} 秒</b></span>`
-        : '<span><i>准备</i><b>整装待发</b></span>') + `<span><i>本间物价</i><b>×${B.shopInflation(shop.nextWave).toFixed(2)}</b></span>`;
+        : '<span><i>准备</i><b>整装待发</b></span>') + `<span><i>本间物价</i><b>×${B.shopInflation(shop.nextWave).toFixed(2)}</b></span><span title="品质越高，基础数值越强；稀有从第3波、传说从第8波起出现，幸运提高高品质出现率"><i>货架分层</i><b>${tierText}</b></span>`;
       u.shopCards.innerHTML = shop.offers.map((o, i) => this.offerCardHtml(o, i, run)).join('');
-      u.shopInvCount.textContent = `${run.inventory.length} / 6`;
+      const wcap = (run.character.special && run.character.special.maxWeapons) || 6;
+      u.shopInvCount.textContent = `${run.inventory.length} / ${wcap}`;
       let slots = '';
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < wcap; i++) {
         const w = run.inventory[i];
         if (w) {
           const def = B.WEAPON_BY_ID[w.id], ti = B.TIERS[w.tier];
@@ -1571,10 +1574,11 @@
           <span class="stat-name">${m.name}</span><b>${fmtStatValue(k, v, run)}</b></div>`;
       }).join('');
       // 按钮
-      u.healPrice.textContent = String(shop.healPrice);
-      u.rerollPrice.textContent = String(shop.rerollCost);
-      u.btnReroll.disabled = run.gold < shop.rerollCost;
-      u.btnHeal.disabled = shop.healUsed || run.gold < shop.healPrice || run.hp >= run.maxHp;
+      const healPrice = this.game.shopHealPrice(run), rerollPrice = this.game.shopRerollCost(run);
+      u.healPrice.textContent = String(healPrice);
+      u.rerollPrice.textContent = String(rerollPrice);
+      u.btnReroll.disabled = run.gold < rerollPrice;
+      u.btnHeal.disabled = shop.healUsed || run.gold < healPrice || run.hp >= run.maxHp;
       u.btnHeal.classList.toggle('used', shop.healUsed);
       if (shop.healUsed) {
         u.healLabel.textContent = '药草茶 · 已饮用';
@@ -1636,9 +1640,13 @@
       const contractItem = !!(offerItem && offerItem.contract);
       const canWeapon = o.kind !== 'weapon' || this.game.canAcquireWeapon(o.baseId, o.tier);
       const canGold = run.gold >= o.price;
+      const sp = (run.character && run.character.special) || {};
+      const wdef = o.kind === 'weapon' ? B.WEAPON_BY_ID[o.baseId] : null;
+      const restricted = !!(wdef && ((sp.allowedTypes && !sp.allowedTypes.includes(wdef.type)) || (sp.allowedSchools && !sp.allowedSchools.includes(wdef.school))));
+      const wcap = sp.maxWeapons || 6;
       let btnText;
       if (!canGold) btnText = '灵砂不足';
-      else if (!canWeapon) btnText = '武器栏已满';
+      else if (!canWeapon) btnText = restricted ? '职业无法装备' : '武器栏已满';
       else btnText = mergeable ? '购买并升阶' : '购买';
       const disabled = !canGold || !canWeapon;
       const noteClass = mergeable ? 'shop-note merge-note' : 'shop-note';
@@ -1655,7 +1663,7 @@
           resTrigger = `<div class="res-trigger">✦ 买下即触发 ${currentSet.next.count} 件共鸣：${currentSet.next.short}</div>`;
         }
       }
-      return `<article class="shop-card tier-${o.tier}${o.wish ? ' wish-offer' : ''}${contractItem ? ' contract' : ''}" style="${style}">
+      return `<article class="shop-card tier-${o.tier}${o.wish ? ' wish-offer' : ''}${contractItem ? ' contract' : ''}${restricted ? ' restricted' : ''}" style="${style}">
         <div class="shop-card-top">
           <span class="tier-chip">${ti.name} ${ti.short}</span>
           <span class="kind-chip">${kindLabel}</span>
