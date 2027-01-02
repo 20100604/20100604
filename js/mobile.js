@@ -205,7 +205,7 @@
         <div id="m-rotate" class="m-rotate hidden"></div>
         <div id="m-launch" class="m-launch hidden">
           <span class="ml-badge">手机触控版 · v${B.VERSION}</span>
-          <div class="ml-icon">${B.avatarSvg(B.CHARACTERS[0])}</div>
+          <div class="ml-icon">${B.avatarSvg(B.CHARACTERS[0], 'compact')}</div>
           <h2>横屏全屏，进入萤野</h2>
           <p>点一下开始，游戏会切换到全屏并锁定横屏。</p>
           <button class="ml-start" type="button" data-mact="immersiveStart">横屏全屏开始 <i>→</i></button>
@@ -658,7 +658,7 @@
       const ch = B.CHAR_BY_ID[app.selectedChar] || B.CHARACTERS[0];
       const diff = B.DIFF_BY_ID[app.selectedDiff] || B.DIFFICULTIES[0];
       const map = guard ? B.BIOMES[B.GUARD.mapId] : (B.BIOMES[app.selectedMap] || B.BIOMES.meadow);
-      const chars = B.CHARACTERS.map(c => `<button class="m-pick m-char ${c.id === ch.id ? 'on' : ''}" type="button" data-mact="char" data-id="${c.id}"><span class="m-char-art">${B.avatarSvg(c)}</span><span class="m-char-info"><b>${esc(c.name)}<em>${esc(c.title || c.badge || '')}</em></b><span class="m-char-stats">${statsHtml(c.stats)}</span></span></button>`).join('');
+      const chars = B.CHARACTERS.map(c => `<button class="m-pick m-char ${c.id === ch.id ? 'on' : ''}" type="button" data-mact="char" data-id="${c.id}"><span class="m-char-art">${B.avatarSvg(c, 'compact')}</span><span class="m-char-info"><b>${esc(c.name)}<em>${esc(c.title || c.badge || '')}</em></b><span class="m-char-stats">${statsHtml(c.stats)}</span></span></button>`).join('');
       const diffs = B.DIFFICULTIES.map(d => `<button class="m-pick ${d.id === diff.id ? 'on' : ''}" type="button" data-mact="diff" data-id="${d.id}"><b>${esc(d.name)}</b><small>${esc(d.tag || '')}</small></button>`).join('');
       const maps = guard ? '' : `<section class="m-setup-group"><label>世界</label><div class="m-pick-row">${B.MAP_IDS.map(id => { const b = B.BIOMES[id]; return `<button class="m-pick m-map-pick ${id === app.selectedMap ? 'on' : ''}" type="button" data-mact="map" data-id="${id}" style="--mt:${b.top};--mb:${b.bottom};--ml:${b.line};--mg:${b.glow}"><span class="m-map-thumb"><i></i></span><b>${esc(b.name)}</b><small>${esc((b.subtitle || '').split(' · ')[0])}</small></button>`; }).join('')}</div></section>`;
       const hint = guard ? '守卫整备：进入后先布置防线与防护塔，再迎击敌潮。' : `${ch.ruleText ? '【' + ch.ruleText + '】 ' : ''}${ch.style || ''} ${diff.desc || ''}${endless ? ' 无尽试炼：没有终点波次，20波后每5波循环域主、每10波终焉首领。' : ''}`;
@@ -834,7 +834,7 @@
       const sig = this._sig;
       if (this._avatarId !== run.character.id) {
         this._avatarId = run.character.id;
-        $('mh-avatar').innerHTML = B.avatarSvg(run.character);
+        $('mh-avatar').innerHTML = B.avatarSvg(run.character, 'compact');
         $('mh-name').textContent = run.character.name;
       }
       const hpPct = clamp(run.hp / Math.max(1, run.maxHp) * 100, 0, 100);

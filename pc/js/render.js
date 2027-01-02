@@ -91,6 +91,15 @@
     g.globalAlpha = prev;
   }
 
+  function gazeToTarget(game, e) {
+    const run = game && game.run;
+    const p = run && (game.getCoopTarget ? game.getCoopTarget(e.x, e.y) : run.player);
+    if (!p) return { x: 0, y: 0 };
+    const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 1;
+    if (d < 12 || d > 650) return { x: 0, y: 0 };
+    return { x: dx / d, y: dy / d };
+  }
+
   Object.assign(B.Game.prototype, {
 
     /* =========================================================
@@ -2299,13 +2308,15 @@
         grd.addColorStop(0, a || pal[2]); grd.addColorStop(0.42, b || pal[0]); grd.addColorStop(1, c || pal[1]);
         return grd;
       };
-      const eye = (x, y, rx, ry, iris) => {
+      const gaze = gazeToTarget(this, e);
+      const eye = (x, y, rx, ry) => {
         g.fillStyle = '#fffdf2'; g.strokeStyle = K; g.lineWidth = Math.max(2.2, r * 0.036);
         ellipse(g, x, y, rx, ry); g.fill(); g.stroke();
-        g.fillStyle = iris || pal[3]; ellipse(g, x + rx * 0.1, y + ry * 0.1, rx * 0.58, ry * 0.66); g.fill();
-        g.fillStyle = '#151922'; ellipse(g, x + rx * 0.12, y + ry * 0.1, rx * 0.3, ry * 0.44); g.fill();
-        g.fillStyle = '#fff'; circle(g, x - rx * 0.22, y - ry * 0.22, Math.max(2, rx * 0.22)); g.fill();
-        g.fillStyle = 'rgba(255,255,255,.75)'; circle(g, x + rx * 0.26, y + ry * 0.22, Math.max(1, rx * 0.09)); g.fill();
+        const prx = Math.max(1.5, rx * 0.45), pry = Math.max(1.7, ry * 0.48);
+        const px = x + gaze.x * rx * 0.16, py = y + gaze.y * ry * 0.14 + Math.min(0.5, ry * 0.02);
+        g.fillStyle = '#12171d'; ellipse(g, px, py, prx, pry); g.fill();
+        g.fillStyle = '#fff'; circle(g, px - prx * 0.36, py - pry * 0.35, Math.max(1.6, prx * 0.4)); g.fill();
+        if (prx > 2.2) { g.fillStyle = 'rgba(255,255,255,.7)'; circle(g, px + prx * 0.34, py + pry * 0.32, Math.max(0.9, prx * 0.15)); g.fill(); }
       };
       const brows = (y, color, tilt) => {
         g.strokeStyle = color || K; g.lineWidth = Math.max(3, r * 0.062); g.lineCap = 'round';
@@ -2369,11 +2380,13 @@
         g.stroke();
         // 独眼王：一只巨型金色竖瞳
         g.save(); g.globalCompositeOperation = 'lighter'; glow(g, 0, -r * .06, r * .5, '#ffd76a', .28 + .09 * Math.sin(t * 4)); g.restore();
+        const ecx = gaze.x * r * .42 * .12, ecy = -r * .08 + gaze.y * r * .35 * .10;
         g.fillStyle = '#fffdf2'; g.strokeStyle = K; g.lineWidth = lw;
         ellipse(g, 0, -r * .08, r * .42, r * .35); g.fill(); g.stroke();
-        g.fillStyle = '#ffd45e'; ellipse(g, 0, -r * .08, r * .27, r * .26); g.fill();
-        g.fillStyle = '#1d1120'; ellipse(g, 0, -r * .08, r * .075, r * .23); g.fill();
-        g.fillStyle = '#fff'; circle(g, -r * .1, -r * .15, r * .07); g.fill();
+        g.fillStyle = '#9a6413'; g.strokeStyle = '#2b1908'; g.lineWidth = Math.max(1.6, r * .028);
+        ellipse(g, ecx, ecy, r * .25, r * .25); g.fill(); g.stroke();
+        g.fillStyle = '#170d1d'; ellipse(g, ecx, ecy, r * .07, r * .22); g.fill();
+        g.fillStyle = '#fff'; circle(g, ecx - r * .085, ecy - r * .10, r * .06); g.fill();
         g.fillStyle = pal[3]; for (const sx of [-1, 1]) { ellipse(g, sx * r * .5, -r * .22, r * .07, r * .1); g.fill(); }
         brows(-r * .36, pal[1], .13);
         g.fillStyle = '#2a0c1c'; g.strokeStyle = K; g.lineWidth = lw * 0.8;
@@ -2486,8 +2499,8 @@
     },
 
     drawBrotatoEnemy(g, e, pal, t) {
-      /* Brotato 式怪物全量重绘：25 种普通/精英怪各有独立剪影、亮眼与标志物。
-       * 粗深色描边、三段高光渐变、白眼仁+彩色虹膜；不再按 5 种基础形状简单复用。 */
+      /* Brotato 式怪物全量重绘：25 种普通/精英怪各有独立剪影与标志物。
+       * 粗深色描边、三段高光渐变、白眼白 + 大黑瞳 + 单个主高光；视线跟随玩家。 */
       const r = e.r, kind = e.kind, K = '#061713';
       const lw = Math.max(2.5, r * 0.145);
       const isFly = kind === 'hopper' || kind === 'moth_dancer' || kind === 'tide_skater' || kind === 'starfall_moth' || kind === 'guard_leaper' || kind === 'shade_moth';
@@ -2500,15 +2513,24 @@
         grd.addColorStop(0, a || pal[2]); grd.addColorStop(0.42, b || pal[0]); grd.addColorStop(1, c || pal[1]);
         return grd;
       };
+      const gaze = gazeToTarget(this, e);
       const eye = (x, y, rx, ry, half) => {
         g.fillStyle = '#fffdf2'; g.strokeStyle = K; g.lineWidth = Math.max(1.7, r * 0.075);
         ellipse(g, x, y, rx, ry); g.fill(); g.stroke();
-        g.fillStyle = pal[3]; ellipse(g, x + rx * 0.12, y + ry * 0.12, rx * 0.55, ry * 0.63); g.fill();
-        g.fillStyle = '#151b22'; ellipse(g, x + rx * 0.14, y + ry * 0.12, rx * 0.27, ry * 0.4); g.fill();
-        g.fillStyle = '#ffffff'; circle(g, x - rx * 0.2, y - ry * 0.18, Math.max(1.1, rx * 0.23)); g.fill();
+        const prx = Math.max(1.35, rx * 0.45), pry = Math.max(1.5, ry * 0.48);
+        const px = x + gaze.x * rx * 0.16, py = y + gaze.y * ry * 0.14 + Math.min(0.35, ry * 0.02);
+        g.fillStyle = '#12171d'; ellipse(g, px, py, prx, pry); g.fill();
+        g.fillStyle = '#fff'; circle(g, px - prx * 0.36, py - pry * 0.35, Math.max(0.95, prx * 0.4)); g.fill();
+        if (prx > 2.0) { g.fillStyle = 'rgba(255,255,255,.68)'; circle(g, px + prx * 0.34, py + pry * 0.32, Math.max(0.7, prx * 0.15)); g.fill(); }
         if (half) {
-          g.fillStyle = pal[0]; g.strokeStyle = K; g.lineWidth = Math.max(1.5, r * 0.06);
-          g.beginPath(); g.ellipse(x, y - ry * 0.42, rx * 1.06, ry * 0.55, 0, Math.PI, Math.PI * 2); g.closePath(); g.fill(); g.stroke();
+          g.save();
+          g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, TAU); g.clip();
+          const lidY = y - ry * 0.32;
+          g.fillStyle = pal[0];
+          g.beginPath(); g.ellipse(x, lidY, rx * 1.08, ry * 0.64, 0, Math.PI, Math.PI * 2); g.closePath(); g.fill();
+          g.strokeStyle = K; g.lineWidth = Math.max(1.4, r * 0.06);
+          g.beginPath(); g.moveTo(x - rx * 1.1, lidY); g.lineTo(x + rx * 1.1, lidY); g.stroke();
+          g.restore();
         }
       };
       const brows = (y, color, tilt) => {

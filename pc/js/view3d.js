@@ -877,6 +877,14 @@
       // 眼睛与标志性特征
       const eyeY = shroom ? R * 1.08 : (moth ? R * 1.15 : bodyY + R * .2);
       for (const sx of [-1, 1]) add('n_sphere', sx * R * .32, eyeY, -bz * .83, R * .155, R * .155, R * .12, eyeMat);
+      // 3D 敌人也需要瞳孔与高光：否则两只纯亮色球会显得空洞，且和 2D 大黑瞳不统一。
+      const pupilMat = basicMat('#12171d', 1), eyeGlintMat = basicMat('#ffffff', 1);
+      refs.glints = [];
+      for (const sx of [-1, 1]) {
+        add('n_sphere', sx * R * .32, eyeY, -bz * .83 - R * .105, R * .075, R * .09, R * .05, pupilMat);
+        const gl = add('n_sphere', sx * R * .32 - R * .025, eyeY + R * .03, -bz * .83 - R * .155, R * .022, R * .022, R * .02, eyeGlintMat);
+        refs.glints.push(gl);
+      }
       if (crawler) {
         for (let i = 0; i < 3; i++) for (const sx of [-1, 1]) {
           const l = add('n_cyl', sx * R * .92, R * .28, (i - 1) * R * .48, R * .12, R * .55, R * .12, mat, 0, 0, sx * .85);
@@ -999,6 +1007,7 @@
           if (refs.shadow) { const R = e.r * S; refs.shadow.scale.set(R * (1.3 + .04 * Math.sin(now * 2 + e.uid)), .006, R * 1.03); }
           for (const w of refs.wings) w.mesh.visible = !far;
           for (const l of refs.limbs) l.visible = !far || refs.limbs.length < 6;
+          if (refs.glints) for (const gl of refs.glints) gl.visible = !far;
           if (refs.shield) refs.shield.visible = !far;
         }
         const shell = e.shellTime > 0 ? 1 + Math.sin(now * 9) * .02 : 1;
