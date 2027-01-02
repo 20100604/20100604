@@ -65,101 +65,218 @@
     </svg>`;
   }
   function avatarSvg(ch) {
+    /* Brotato 式全员重绘：圆豆身体、粗描边、大亮眼、分色高光与专属配饰。
+     * 8 位角色共用一套轮廓语言，但剪影、头饰、眼镜/单片镜、表情与道具各不相同。 */
     const p = ch.palette, key = ch.id, id = ch.id + '_' + (++avatarSeq);
-    const defs = `
-      <defs>
-        <radialGradient id="ag-halo-${id}" cx="50%" cy="36%" r="62%">
-          <stop offset="0" stop-color="${p.light}" stop-opacity=".5"/>
-          <stop offset=".6" stop-color="${p.body}" stop-opacity=".15"/>
-          <stop offset="1" stop-color="#061317" stop-opacity="0"/>
-        </radialGradient>
-        <linearGradient id="ag-body-${id}" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="${p.light}"/>
-          <stop offset=".36" stop-color="${p.body}"/>
-          <stop offset="1" stop-color="${p.dark}"/>
-        </linearGradient>
-      </defs>`;
-    let back = '', front = '', brows = '', mouth = '';
+    const bodyPath = {
+      aya: 'M100 50 C132 48 157 74 156 112 C155 148 131 171 100 171 C69 171 45 148 44 112 C43 74 68 48 100 50Z',
+      lili: 'M100 48 C137 46 162 74 158 113 C155 151 130 175 100 175 C70 175 45 151 42 113 C38 74 63 46 100 48Z',
+      ying: 'M100 48 C128 46 148 72 148 110 C148 148 126 172 100 172 C74 172 52 148 52 110 C52 72 72 46 100 48Z',
+      bao: 'M100 50 C137 50 160 76 158 112 C157 150 131 173 100 173 C69 173 43 150 42 112 C40 76 63 50 100 50Z',
+      jue: 'M100 48 C128 48 148 67 150 90 L150 134 C150 153 128 172 100 172 C72 172 50 153 50 134 L50 90 C52 67 72 48 100 48Z',
+      ouou: 'M100 48 C134 46 158 72 158 110 C158 148 134 172 100 172 C66 172 42 148 42 110 C42 72 66 46 100 48Z',
+      zhusun: 'M100 44 C126 42 144 66 142 104 C140 146 131 173 100 174 C69 173 60 146 58 104 C56 66 74 42 100 44Z',
+      songzhen: 'M100 42 C125 44 146 66 151 97 C157 132 134 172 100 174 C66 172 43 132 49 97 C54 66 75 44 100 42Z'
+    }[key] || 'M100 50 C134 48 158 74 157 112 C156 148 132 171 100 171 C68 171 44 148 43 112 C42 74 66 48 100 50Z';
+    const irisColor = { aya: '#40a565', lili: '#7a4429', ying: '#d39a2c', bao: '#bd6d2e', jue: '#198d84', ouou: '#3d8b8c', zhusun: '#6b9b44', songzhen: '#b77b24' }[key] || '#2d4a3d';
+    let back = '', head = '', extra = '', front = '', brows = '', mouth = '';
     if (key === 'aya') {
-      front = `
-        <path d="M100 62 C98 44 100 30 102 20" fill="none" stroke="#2e9566" stroke-width="9" stroke-linecap="round"/>
-        <path d="M102 41 C78 40 58 24 54 4 C82 5 101 18 102 41Z" fill="${p.leaf}" stroke="#061713" stroke-width="6" stroke-linejoin="round"/>
-        <path d="M102 36 C126 33 147 18 155 0 C126 4 108 16 102 36Z" fill="#c4f578" stroke="#061713" stroke-width="6" stroke-linejoin="round"/>
-        <circle cx="120" cy="21" r="6" fill="${p.accent}"/>`;
+      back = `<g opacity=".9">
+        <path d="M34 54 C41 40 56 34 70 36 C62 49 49 57 34 54Z" fill="${p.leaf}" stroke="#061713" stroke-width="4"/>
+        <path d="M166 140 C155 138 146 128 145 114 C160 117 169 126 166 140Z" fill="${p.leaf}" stroke="#061713" stroke-width="4"/>
+      </g>`;
+      head = `
+        <path d="M101 61 C99 47 100 35 103 22" fill="none" stroke="#2e9566" stroke-width="9" stroke-linecap="round"/>
+        <path d="M101 44 C80 42 61 29 53 8 C80 10 98 22 101 44Z" fill="${p.leaf}" stroke="#061713" stroke-width="7" stroke-linejoin="round"/>
+        <path d="M103 40 C123 38 145 23 155 3 C126 6 109 18 103 40Z" fill="#c4f578" stroke="#061713" stroke-width="7" stroke-linejoin="round"/>
+        <path d="M94 38 C83 30 72 20 62 13 M108 34 C121 27 134 19 145 11" fill="none" stroke="rgba(7,30,22,.35)" stroke-width="2.6" stroke-linecap="round"/>
+        <circle cx="118" cy="24" r="6.5" fill="${p.accent}" stroke="#061713" stroke-width="3.2"/>
+      `;
+      brows = `<path d="M62 94 Q73 88 89 94 M138 94 Q127 88 111 94" fill="none" stroke="#246e4d" stroke-width="5" stroke-linecap="round"/>`;
+      mouth = `<path d="M89 142 Q100 157 111 142" fill="none" stroke="#061713" stroke-width="5.2" stroke-linecap="round"/><path d="M95 149 Q100 153 105 149" fill="none" stroke="#d46277" stroke-width="2.6" stroke-linecap="round"/>`;
+      extra = `<g fill="#c78c3e" opacity=".8"><circle cx="62" cy="132" r="1.8"/><circle cx="58" cy="137" r="1.3"/><circle cx="139" cy="132" r="1.8"/><circle cx="143" cy="137" r="1.3"/></g>`;
+      front = `<path d="M52 152 C45 146 38 140 30 137 C36 147 43 153 52 152Z" fill="${p.leaf}" stroke="#061713" stroke-width="4" stroke-linejoin="round"/>`;
     } else if (key === 'lili') {
-      front = `
-        <path d="M100 48 C99 39 101 31 104 24" fill="none" stroke="#633b27" stroke-width="9" stroke-linecap="round"/>
-        <path d="M46 101 C44 70 65 44 100 45 C135 44 156 70 154 101 C132 89 118 92 100 88 C82 92 68 89 46 101Z" fill="#8c5631" stroke="#061713" stroke-width="7" stroke-linejoin="round"/>
-        <path d="M68 65 L57 34 L83 54 M100 48 L103 19 L117 47 M131 64 L148 36 L142 70" fill="#a56d45" stroke="#061713" stroke-width="6" stroke-linejoin="round"/>
-        <path d="M75 60 C84 51 96 47 105 48" fill="none" stroke="rgba(255,225,176,.52)" stroke-width="5" stroke-linecap="round"/>`;
-      brows = `<path d="M68 98 L89 103 M132 98 L111 103" fill="none" stroke="#4f2d20" stroke-width="6" stroke-linecap="round"/>`;
-      mouth = `<path d="M90 139 Q100 146 110 139" fill="none" stroke="#061713" stroke-width="5" stroke-linecap="round"/><path d="M103 140 L106 148 L109 140" fill="#f8e3c2" stroke="#061713" stroke-width="2.5" stroke-linejoin="round"/>`;
+      back = `<path d="M52 64 C56 44 74 30 100 26 C126 30 144 44 148 64 C130 58 114 60 100 56 C86 60 70 58 52 64Z" fill="#6e3e2a" stroke="#061713" stroke-width="7" stroke-linejoin="round"/>`;
+      head = `
+        <path d="M100 42 C98 34 99 27 102 20" fill="none" stroke="#633b27" stroke-width="9" stroke-linecap="round"/>
+        <path d="M46 94 C44 64 68 38 100 38 C132 38 156 64 154 94 C135 84 119 87 100 84 C81 87 65 84 46 94Z" fill="#8c5631" stroke="#061713" stroke-width="8" stroke-linejoin="round"/>
+        <path d="M68 66 L57 34 L83 55 M100 48 L103 19 L117 48 M131 65 L148 36 L142 70" fill="#a56d45" stroke="#061713" stroke-width="6" stroke-linejoin="round"/>
+        <path d="M75 62 C84 52 96 48 107 49" fill="none" stroke="rgba(255,225,176,.55)" stroke-width="5" stroke-linecap="round"/>
+      `;
+      brows = `<path d="M63 95 L88 103 M137 95 L112 103" fill="none" stroke="#4f2d20" stroke-width="6.2" stroke-linecap="round"/>`;
+      mouth = `<path d="M89 143 Q100 153 111 143" fill="none" stroke="#061713" stroke-width="5" stroke-linecap="round"/><path d="M103 148 L106 157 L109 148" fill="#fff4d8" stroke="#061713" stroke-width="2.6" stroke-linejoin="round"/>`;
+      extra = `<path d="M76 158 C84 166 94 168 100 168 C108 168 117 166 124 158" fill="none" stroke="rgba(255,215,160,.28)" stroke-width="3" stroke-linecap="round"/>`;
+      front = `<g transform="translate(150 136)"><path d="M-3 20 L-11 30 M3 20 L11 30" stroke="#061713" stroke-width="5" stroke-linecap="round"/><path d="M-11 -12 C-11 -22 -5 -28 0 -29 C5 -28 11 -22 11 -12 C5 -15 -5 -15 -11 -12Z" fill="#d9a05f" stroke="#061713" stroke-width="4" stroke-linejoin="round"/><path d="M0 -1 C-9 -1 -12 8 -9 15 C-5 22 5 22 9 15 C12 8 9 -1 0 -1Z" fill="#f0c98b" stroke="#061713" stroke-width="4"/><path d="M-4 7 Q0 3 4 7" fill="none" stroke="#061713" stroke-width="2.4" stroke-linecap="round"/></g>`;
     } else if (key === 'ying') {
-      back = `
-        <g opacity=".9">
-          <ellipse cx="46" cy="108" rx="23" ry="49" transform="rotate(-28 46 108)" fill="rgba(205,244,255,.24)" stroke="#a9e6ff" stroke-width="5"/>
-          <ellipse cx="154" cy="108" rx="23" ry="49" transform="rotate(28 154 108)" fill="rgba(205,244,255,.24)" stroke="#a9e6ff" stroke-width="5"/>
-        </g>`;
-      front = `
-        <path d="M92 63 Q80 41 73 27" fill="none" stroke="${p.dark}" stroke-width="6" stroke-linecap="round"/>
-        <path d="M108 63 Q120 41 128 26" fill="none" stroke="${p.dark}" stroke-width="6" stroke-linecap="round"/>
-        <circle cx="72" cy="25" r="11" fill="rgba(255,227,128,.27)"/>
-        <circle cx="129" cy="24" r="11" fill="rgba(255,227,128,.27)"/>
-        <circle cx="72" cy="25" r="6.5" fill="${p.accent}" stroke="#061713" stroke-width="2.5"/>
-        <circle cx="129" cy="24" r="6.5" fill="${p.accent}" stroke="#061713" stroke-width="2.5"/>
-        <path d="M64 150 l3 7 7 3 -7 3 -3 7 -3-7 -7-3 7-3z" fill="#ffe589" opacity=".9"/>`;
+      back = `<g>
+        <ellipse cx="43" cy="104" rx="24" ry="50" transform="rotate(-28 43 104)" fill="rgba(198,240,255,.34)" stroke="#a9e6ff" stroke-width="5"/>
+        <ellipse cx="157" cy="104" rx="24" ry="50" transform="rotate(28 157 104)" fill="rgba(198,240,255,.34)" stroke="#a9e6ff" stroke-width="5"/>
+        <ellipse cx="53" cy="141" rx="16" ry="31" transform="rotate(-44 53 141)" fill="rgba(255,228,128,.22)" stroke="#ffe9a8" stroke-width="4"/>
+        <ellipse cx="147" cy="141" rx="16" ry="31" transform="rotate(44 147 141)" fill="rgba(255,228,128,.22)" stroke="#ffe9a8" stroke-width="4"/>
+        <path d="M31 92 C41 108 50 126 56 148 M169 92 C159 108 150 126 144 148" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="2.2" stroke-linecap="round"/>
+      </g>
+      <circle cx="46" cy="40" r="6" fill="none" stroke="#ffe480" stroke-width="2" opacity=".6"/>
+      <path d="M164 44 l2.5 6 6 2.5 -6 2.5 -2.5 6 -2.5 -6 -6 -2.5 6 -2.5z" fill="#ffe480" opacity=".9"/>`;
+      head = `
+        <path d="M92 62 Q80 41 73 27" fill="none" stroke="#5148c9" stroke-width="6" stroke-linecap="round"/>
+        <path d="M108 62 Q120 41 128 26" fill="none" stroke="#5148c9" stroke-width="6" stroke-linecap="round"/>
+        <circle cx="72" cy="25" r="13" fill="rgba(255,227,128,.28)"/>
+        <circle cx="129" cy="24" r="13" fill="rgba(255,227,128,.28)"/>
+        <circle cx="72" cy="25" r="7" fill="${p.accent}" stroke="#061713" stroke-width="3"/>
+        <circle cx="129" cy="24" r="7" fill="${p.accent}" stroke="#061713" stroke-width="3"/>
+      `;
+      brows = `<path d="M62 94 Q73 87 89 92 M138 94 Q127 87 111 92" fill="none" stroke="#3c33a4" stroke-width="5" stroke-linecap="round"/>`;
+      mouth = `<ellipse cx="100" cy="149" rx="6.5" ry="7.5" fill="#3a1c26" stroke="#061713" stroke-width="4.2"/><circle cx="100" cy="153" r="3" fill="#ff8bae"/>`;
+      extra = `<g fill="#ffe480"><circle cx="86" cy="120" r="1.6"/><circle cx="130" cy="120" r="1.6"/></g><path d="M62 150 l3 6.5 6.5 3 -6.5 3 -3 6.5 -3 -6.5 -6.5 -3 6.5 -3z" fill="#ffe589" opacity=".92"/>`;
+      front = `<g transform="translate(161 96)"><circle r="13" fill="rgba(255,227,128,.2)"/><circle r="9" fill="#ffe480" stroke="#061713" stroke-width="4"/><path d="M-9 -1 Q0 -7 9 -1 M-9 4 Q0 -2 9 4" fill="none" stroke="#b98b2a" stroke-width="2" opacity=".8"/><path d="M-13 -8 Q-18 -16 -12 -20 M-3 -15 Q-3 -23 3 -25" fill="none" stroke="#fff5c2" stroke-width="2.2" stroke-linecap="round"/></g>`;
     } else if (key === 'bao') {
       back = `<g stroke="#061713" stroke-width="6" stroke-linejoin="round">
-        <ellipse cx="100" cy="58" rx="22" ry="37" transform="rotate(-46 100 112)" fill="${p.leaf}"/>
-        <ellipse cx="100" cy="58" rx="22" ry="37" transform="rotate(-23 100 112)" fill="#ffd076"/>
-        <ellipse cx="100" cy="58" rx="22" ry="37" fill="#ffad68"/>
-        <ellipse cx="100" cy="58" rx="22" ry="37" transform="rotate(23 100 112)" fill="#ffd076"/>
-        <ellipse cx="100" cy="58" rx="22" ry="37" transform="rotate(46 100 112)" fill="${p.leaf}"/>
+        <ellipse cx="100" cy="58" rx="23" ry="38" transform="rotate(-48 100 112)" fill="${p.leaf}"/>
+        <ellipse cx="100" cy="58" rx="23" ry="38" transform="rotate(-24 100 112)" fill="#ffd076"/>
+        <ellipse cx="100" cy="58" rx="23" ry="38" fill="#ffad68"/>
+        <ellipse cx="100" cy="58" rx="23" ry="38" transform="rotate(24 100 112)" fill="#ffd076"/>
+        <ellipse cx="100" cy="58" rx="23" ry="38" transform="rotate(48 100 112)" fill="${p.leaf}"/>
       </g>`;
-      front = `
-        <path d="M100 62 C102 49 105 41 110 35" fill="none" stroke="#3d8a58" stroke-width="7" stroke-linecap="round"/>
+      head = `
+        <path d="M100 62 C102 50 105 42 110 35" fill="none" stroke="#3d8a58" stroke-width="7" stroke-linecap="round"/>
         <path d="M108 43 C124 43 138 34 145 21 C125 21 112 28 108 43Z" fill="#90dd9d" stroke="#061713" stroke-width="5" stroke-linejoin="round"/>
-        <path d="M107 43 C91 42 78 34 71 22 C91 21 102 29 107 43Z" fill="#b2efaa" stroke="#061713" stroke-width="5" stroke-linejoin="round"/>`;
+        <path d="M107 43 C91 42 78 34 71 22 C91 21 102 29 107 43Z" fill="#b2efaa" stroke="#061713" stroke-width="5" stroke-linejoin="round"/>
+      `;
+      brows = `<path d="M63 92 Q72 86 88 92 M137 92 Q128 86 112 92" fill="none" stroke="#8e4c22" stroke-width="5" stroke-linecap="round"/>`;
+      mouth = `<path d="M90 143 Q100 153 110 143" fill="none" stroke="#061713" stroke-width="5" stroke-linecap="round"/><path d="M96 148 Q100 151 104 148" fill="none" stroke="#d45c63" stroke-width="2.4" stroke-linecap="round"/>`;
+      extra = `<g fill="#ff8f78" opacity=".7"><circle cx="64" cy="135" r="4"/><circle cx="136" cy="135" r="4"/></g>`;
+      front = `<g fill="none" stroke="#ffd166" stroke-width="4.5">
+        <circle cx="78" cy="112" r="21" fill="rgba(255,255,255,.10)"/><circle cx="122" cy="112" r="21" fill="rgba(255,255,255,.10)"/>
+        <path d="M99 111 Q100 106 101 111 M57 108 L49 104 M143 108 L151 104"/>
+      </g><path d="M70 103 Q78 98 86 103 M114 103 Q122 98 130 103" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="2" stroke-linecap="round"/>`;
     } else if (key === 'jue') {
-      back = `
-        <path d="M55 120 C36 143 42 172 60 185 L140 185 C158 172 164 143 145 120Z" fill="#0c4141" stroke="#061713" stroke-width="6" stroke-linejoin="round"/>
-        <g stroke="#061713" stroke-width="6" stroke-linejoin="round">
-          <path d="M98 70 C75 72 52 54 40 28 C69 35 90 48 98 70Z" fill="#e8c263"/>
-          <path d="M100 66 C93 44 99 24 108 6 C120 28 117 50 100 66Z" fill="${p.leaf}"/>
-          <path d="M103 70 C125 68 148 50 161 25 C132 32 112 46 103 70Z" fill="${p.leaf}"/>
-        </g>`;
-      brows = `<path d="M68 99 L89 105 M132 99 L111 105" fill="none" stroke="#0a3533" stroke-width="6" stroke-linecap="round"/>`;
-      mouth = `<path d="M90 140 Q100 136 110 140" fill="none" stroke="#061713" stroke-width="5" stroke-linecap="round"/>`;
-      front = `
-        <path d="M110 66 C123 70 132 79 135 90 C124 87 115 82 108 74Z" fill="${p.accent}" stroke="#061713" stroke-width="5" stroke-linejoin="round"/>
-        <path d="M128 77 l3 7 7 3 -7 3 -3 7 -3-7 -7-3 7-3z" fill="#ffe58a" opacity=".85"/>`;
+      back = `<path d="M52 116 C34 140 40 171 60 186 L140 186 C160 171 166 140 148 116Z" fill="#0c4141" stroke="#061713" stroke-width="6" stroke-linejoin="round"/>
+      <g fill="none" stroke="#0c4141" stroke-width="5" stroke-linecap="round"><path d="M56 128 C45 108 38 86 36 64"/><path d="M146 128 C155 108 162 86 164 64"/></g>
+      <path d="M42 110 C34 118 30 130 30 142" fill="none" stroke="#f4d16e" stroke-width="3" stroke-linecap="round" opacity=".7"/>`;
+      head = `<g stroke="#061713" stroke-width="6" stroke-linejoin="round">
+        <path d="M98 70 C75 72 52 54 40 28 C69 35 90 48 98 70Z" fill="#e8c263"/>
+        <path d="M100 66 C93 44 99 24 108 6 C120 28 117 50 100 66Z" fill="${p.leaf}"/>
+        <path d="M103 70 C125 68 148 50 161 25 C132 32 112 46 103 70Z" fill="${p.leaf}"/>
+      </g>`;
+      brows = `<path d="M62 93 L88 101 M138 93 L112 101" fill="none" stroke="#fff0bd" stroke-width="6.2" stroke-linecap="round"/>`;
+      mouth = `<path d="M88 147 Q100 142 112 147" fill="none" stroke="#061713" stroke-width="5.2" stroke-linecap="round"/>`;
+      extra = `<path d="M102 154 L94 164 L100 164 L96 174 L109 160 L103 160 L108 152Z" fill="#f4d16e" stroke="#061713" stroke-width="2.6" stroke-linejoin="round"/><path d="M66 128 L72 138 M68 130 L75 127" stroke="#d7b46a" stroke-width="2.6" stroke-linecap="round" opacity=".85"/>`;
+      front = `<g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M147 121 L159 118 L152 129 L163 127 L150 144" stroke="#061713" stroke-width="10"/><path d="M147 121 L159 118 L152 129 L163 127 L150 144" stroke="#f4d16e" stroke-width="5"/></g><path d="M128 77 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3z" fill="#ffe58a" opacity=".9"/>`;
+    } else if (key === 'ouou') {
+      back = `<g>
+        <ellipse cx="100" cy="152" rx="64" ry="30" fill="${p.leaf}" stroke="#061713" stroke-width="6"/>
+        <path d="M42 151 C66 151 84 146 100 146 C116 146 134 151 158 151" fill="none" stroke="rgba(45,96,58,.45)" stroke-width="2.5"/>
+        <path d="M100 146 L119 120 M100 146 L81 120 M100 146 L138 132 M100 146 L62 132" fill="none" stroke="rgba(45,96,58,.4)" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M27 174 Q48 169 68 174 M132 174 Q152 169 173 174" fill="none" stroke="#a9e7ff" stroke-width="3" stroke-linecap="round" opacity=".6"/>
+      </g>
+      <g transform="translate(100 46)">
+        <ellipse cx="0" cy="-22" rx="12" ry="24" fill="#ffd0e1" stroke="#061713" stroke-width="5"/>
+        <ellipse cx="-25" cy="-12" rx="12" ry="23" transform="rotate(-38 -25 -12)" fill="#ffb7d2" stroke="#061713" stroke-width="5"/>
+        <ellipse cx="25" cy="-12" rx="12" ry="23" transform="rotate(38 25 -12)" fill="#ffb7d2" stroke="#061713" stroke-width="5"/>
+        <ellipse cx="-35" cy="10" rx="10" ry="19" transform="rotate(-72 -35 10)" fill="#ffd0e1" stroke="#061713" stroke-width="5"/>
+        <ellipse cx="35" cy="10" rx="10" ry="19" transform="rotate(72 35 10)" fill="#ffd0e1" stroke="#061713" stroke-width="5"/>
+        <circle cx="0" cy="0" r="11" fill="#ffe08a" stroke="#061713" stroke-width="4.5"/>
+        <circle cx="-3" cy="-3" r="3" fill="#fff4c8"/>
+      </g>`;
+      brows = `<path d="M63 94 Q73 88 89 93 M137 94 Q127 88 111 93" fill="none" stroke="#2f766e" stroke-width="4.8" stroke-linecap="round"/>`;
+      mouth = `<path d="M90 146 Q100 153 110 146" fill="none" stroke="#061713" stroke-width="5" stroke-linecap="round"/>`;
+      extra = `<g fill="none" stroke="#2f766e" stroke-width="3.5" stroke-linecap="round"><path d="M45 104 C54 98 66 98 77 103 M155 104 C146 98 134 98 123 103"/></g>
+      <g fill="#bfefff" stroke="#061713" stroke-width="2.2"><path d="M39 76 C34 86 35 92 41 94 C47 92 47 86 39 76Z"/><path d="M162 114 C158 122 159 127 164 128 C169 127 169 122 162 114Z"/></g>`;
+      front = `<path d="M62 152 C72 158 86 160 100 160" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="3" stroke-linecap="round"/><path d="M138 152 C128 158 114 160 100 160" fill="none" stroke="rgba(255,255,255,.2)" stroke-width="3" stroke-linecap="round"/>`;
+    } else if (key === 'zhusun') {
+      back = `<path d="M58 146 C48 158 50 173 63 180 C70 173 78 175 86 183 C92 174 100 178 100 183 C100 178 108 174 114 183 C122 175 130 173 137 180 C150 173 152 158 142 146Z" fill="#fff7de" stroke="#061713" stroke-width="6" stroke-linejoin="round"/>
+      <g fill="none" stroke="rgba(154,175,125,.7)" stroke-width="2.2" stroke-linecap="round"><path d="M62 168 Q55 172 56 178 M74 170 Q68 174 69 180 M130 170 Q136 174 135 180 M142 168 Q149 172 148 178"/></g>`;
+      head = `<g stroke="#061713" stroke-width="6.5" stroke-linejoin="round">
+        <path d="M78 62 C82 40 90 22 100 8 C110 22 118 40 122 62Z" fill="#a8dd84"/>
+        <path d="M82 52 Q100 43 118 52 M87 34 Q100 27 113 34" fill="none" stroke="#6c9d5b" stroke-width="3.2" stroke-linecap="round"/>
+        <path d="M83 50 C72 47 64 40 59 30 C72 32 81 39 83 50Z" fill="#c9f198"/>
+        <path d="M117 52 C128 49 137 42 142 32 C129 34 119 41 117 52Z" fill="#c9f198"/>
+      </g><path d="M97 28 L94 52" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="3" stroke-linecap="round"/>`;
+      brows = `<path d="M65 95 Q74 89 89 94 M135 95 Q126 89 111 94" fill="none" stroke="#7a815c" stroke-width="4.6" stroke-linecap="round"/>`;
+      mouth = `<ellipse cx="100" cy="149" rx="5.2" ry="6.6" fill="#3a1c26" stroke="#061713" stroke-width="4"/>`;
+      extra = `<path d="M75 158 Q100 165 125 158 M72 164 Q100 171 128 164" fill="none" stroke="#9fbf7d" stroke-width="2.8" stroke-linecap="round" opacity=".75"/>`;
+      front = `<g transform="translate(151 139)">
+        <path d="M0 -23 C-4 -31 -11 -33 -13 -37 C-4 -37 0 -31 0 -23Z" fill="#d9f9a5" stroke="#061713" stroke-width="4" stroke-linejoin="round"/>
+        <rect x="-11" y="-22" width="22" height="39" rx="8" fill="#b9ed82" stroke="#061713" stroke-width="5"/>
+        <path d="M-11 -4 L11 -4" stroke="#061713" stroke-width="3.4"/>
+        <circle cx="-4.5" cy="-12" r="2.4" fill="#122017"/><circle cx="4.5" cy="-12" r="2.4" fill="#122017"/>
+        <circle cx="-5.2" cy="-12.8" r=".8" fill="#fff"/><circle cx="3.8" cy="-12.8" r=".8" fill="#fff"/>
+        <path d="M-3.5 -6 Q0 -2.5 3.5 -6" fill="none" stroke="#122017" stroke-width="2.2" stroke-linecap="round"/>
+      </g>`;
+    } else if (key === 'songzhen') {
+      back = `<g fill="none" stroke-linecap="round">
+        <path d="M60 64 C48 52 40 42 32 30 M152 64 C162 52 168 42 174 30" stroke="#2f6b4a" stroke-width="4.5"/>
+        <path d="M48 50 L34 48 M44 44 L32 38 M52 56 L42 62 M152 50 L164 46 M156 44 L168 36 M148 56 L158 62" stroke="#7fc764" stroke-width="3.2"/>
+      </g><g fill="#ffd76a" opacity=".75"><circle cx="38" cy="150" r="3"/><circle cx="166" cy="92" r="2.2"/><circle cx="150" cy="28" r="1.8"/></g>`;
+      head = `<g stroke="#061713" stroke-width="6.5" stroke-linejoin="round">
+        <path d="M68 82 C66 54 82 34 100 29 C118 34 134 54 132 82 C120 73 108 77 100 75 C92 77 80 73 68 82Z" fill="#8a5c3b"/>
+        <path d="M78 60 C88 54 100 56 108 62 M86 46 C94 42 106 44 112 50 M77 74 C88 68 112 68 123 74" fill="none" stroke="#d0a269" stroke-width="3.6" stroke-linecap="round"/>
+        <path d="M74 56 C67 45 65 34 67 22 C76 28 82 42 77 55Z" fill="#9fdc7b"/>
+        <path d="M126 56 C133 45 135 34 133 22 C124 28 118 42 123 55Z" fill="#9fdc7b"/>
+      </g>`;
+      brows = `<path d="M62 95 L88 101 M138 95 L112 101" fill="none" stroke="#6c4527" stroke-width="5.8" stroke-linecap="round"/>`;
+      mouth = `<path d="M90 144 Q100 153 110 144" fill="none" stroke="#061713" stroke-width="5" stroke-linecap="round"/>`;
+      extra = `<g transform="translate(100 160)">
+        <path d="M-1 -10 C-9 -5 -9 6 0 11 C9 6 9 -5 1 -10Z" fill="#ffbe4f" stroke="#061713" stroke-width="3.8"/>
+        <path d="M-3 -2 C-4 2 -4 5 -1 7" fill="none" stroke="#fff5c2" stroke-width="1.8" stroke-linecap="round"/>
+        <circle cx="2" cy="4" r="1.6" fill="#7a4a1c"/><circle cx="2.4" cy="0" r=".8" fill="#fff5c2"/>
+        <path d="M-8 -8 C-14 -6 -17 -2 -15 2 M8 -8 C14 -6 17 -2 15 2" fill="none" stroke="#c58d3a" stroke-width="2.2" stroke-linecap="round"/>
+      </g>`;
+      front = `<g fill="none" stroke-linecap="round"><path d="M101 112 Q112 90 126 98" stroke="#ffcf75" stroke-width="3.2" opacity=".7"/><path d="M144 130 L155 143" stroke="#061713" stroke-width="7"/><path d="M144 130 L155 143" stroke="#ffcf75" stroke-width="3.6"/></g>
+      <circle cx="122" cy="112" r="21" fill="rgba(255,240,190,.12)" stroke="#ffcf75" stroke-width="4.2"/>
+      <path d="M108 103 Q114 97 124 100" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="2.2" stroke-linecap="round"/>`;
     }
-    const baseMouth = mouth || `<path d="M90 139 Q100 147 110 139" fill="none" stroke="#061713" stroke-width="5" stroke-linecap="round"/>`;
-    return `<svg class="avatar-art" viewBox="0 0 200 200" role="img" aria-label="${ch.name}的肖像">
-      ${defs}
-      <circle cx="100" cy="100" r="96" fill="url(#ag-halo-${id})"/>
-      <circle cx="100" cy="100" r="92" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="2"/>
-      <circle cx="100" cy="100" r="82" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="1.5" stroke-dasharray="3 8"/>
+    if (key === 'ouou') {
+      extra += `<g fill="none" stroke="#2f766e" stroke-width="3.2" stroke-linecap="round"><path d="M62 109 L55 105 M62 114 L54 114 M138 109 L145 105 M138 114 L146 114"/></g>`;
+    }
+    const arms = key === 'jue'
+      ? `<ellipse cx="45" cy="136" rx="14" ry="21" transform="rotate(-20 45 136)" fill="${p.body}" stroke="#061713" stroke-width="7"/>`
+      : `<ellipse cx="43" cy="134" rx="14" ry="21" transform="rotate(-20 43 134)" fill="${p.body}" stroke="#061713" stroke-width="7"/>
+         <ellipse cx="157" cy="134" rx="14" ry="21" transform="rotate(20 157 134)" fill="${p.body}" stroke="#061713" stroke-width="7"/>`;
+    const browsFinal = brows || `<path d="M63 94 Q73 88 89 94 M137 94 Q127 88 111 94" fill="none" stroke="#153a2d" stroke-width="5" stroke-linecap="round"/>`;
+    const mouthFinal = mouth || `<path d="M90 144 Q100 153 110 144" fill="none" stroke="#061713" stroke-width="5" stroke-linecap="round"/>`;
+    return `<svg class="avatar-art brotato-avatar brotato-${key}" viewBox="0 0 200 200" role="img" aria-label="${ch.name}的 Brotato 式肖像">
+      <defs>
+        <radialGradient id="ag-bg-${id}" cx="50%" cy="34%" r="66%">
+          <stop offset="0" stop-color="${p.light}" stop-opacity=".58"/>
+          <stop offset=".52" stop-color="${p.body}" stop-opacity=".2"/>
+          <stop offset="1" stop-color="#051416" stop-opacity=".96"/>
+        </radialGradient>
+        <linearGradient id="ag-bd-${id}" x1=".2" y1="0" x2=".8" y2="1">
+          <stop offset="0" stop-color="${p.light}"/>
+          <stop offset=".34" stop-color="${p.body}"/>
+          <stop offset="1" stop-color="${p.dark}"/>
+        </linearGradient>
+      </defs>
+      <circle cx="100" cy="100" r="96" fill="url(#ag-bg-${id})"/>
+      <circle cx="100" cy="100" r="91" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="2.4"/>
+      <circle cx="100" cy="100" r="82" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="1.6" stroke-dasharray="3 8"/>
       ${back}
-      <ellipse cx="100" cy="172" rx="50" ry="12" fill="rgba(0,0,0,.33)"/>
-      <ellipse cx="78" cy="165" rx="19" ry="12" transform="rotate(-8 78 165)" fill="${p.dark}" stroke="#061713" stroke-width="6"/>
-      <ellipse cx="122" cy="165" rx="19" ry="12" transform="rotate(8 122 165)" fill="${p.dark}" stroke="#061713" stroke-width="6"/>
-      <ellipse cx="100" cy="115" rx="55" ry="57" fill="url(#ag-body-${id})" stroke="#061713" stroke-width="8"/>
-      <ellipse cx="100" cy="136" rx="32" ry="25" fill="rgba(255,255,255,.14)"/>
-      <ellipse cx="74" cy="86" rx="18" ry="10" transform="rotate(-26 74 86)" fill="rgba(255,255,255,.24)"/>
+      <ellipse cx="100" cy="177" rx="52" ry="11" fill="rgba(0,0,0,.28)"/>
+      <ellipse cx="78" cy="169" rx="19" ry="11.5" transform="rotate(-8 78 169)" fill="${p.dark}" stroke="#061713" stroke-width="6.5"/>
+      <ellipse cx="122" cy="169" rx="19" ry="11.5" transform="rotate(8 122 169)" fill="${p.dark}" stroke="#061713" stroke-width="6.5"/>
+      ${arms}
+      <path d="${bodyPath}" fill="url(#ag-bd-${id})" stroke="#061713" stroke-width="9" stroke-linejoin="round"/>
+      <ellipse cx="100" cy="143" rx="32" ry="24" fill="rgba(255,255,255,.10)"/>
+      <path d="M56 141 C62 159 80 168 100 168 C120 168 138 159 144 141" fill="none" stroke="rgba(0,0,0,.16)" stroke-width="8" stroke-linecap="round"/>
+      <ellipse cx="77" cy="82" rx="23" ry="12" transform="rotate(-25 77 82)" fill="rgba(255,255,255,.30)"/>
+      ${head}
+      <ellipse cx="78" cy="112" rx="14.5" ry="17.5" fill="#fffdf4" stroke="#061713" stroke-width="5.2"/>
+      <ellipse cx="122" cy="112" rx="14.5" ry="17.5" fill="#fffdf4" stroke="#061713" stroke-width="5.2"/>
+      <ellipse cx="81" cy="116" rx="8.8" ry="10.5" fill="${irisColor}"/>
+      <ellipse cx="125" cy="116" rx="8.8" ry="10.5" fill="${irisColor}"/>
+      <circle cx="82" cy="116" r="4.4" fill="#101814"/><circle cx="126" cy="116" r="4.4" fill="#101814"/>
+      <circle cx="78.5" cy="108.5" r="3" fill="#fff"/><circle cx="122.5" cy="108.5" r="3" fill="#fff"/>
+      <circle cx="85.5" cy="121" r="1.3" fill="#fff" opacity=".8"/><circle cx="129.5" cy="121" r="1.3" fill="#fff" opacity=".8"/>
+      ${browsFinal}
+      <ellipse cx="61" cy="137" rx="9.5" ry="6" fill="${p.cheek}" opacity=".55"/>
+      <ellipse cx="139" cy="137" rx="9.5" ry="6" fill="${p.cheek}" opacity=".55"/>
+      ${mouthFinal}
+      ${extra}
       ${front}
-      <ellipse cx="80" cy="114" rx="9" ry="14" fill="#061612"/>
-      <ellipse cx="120" cy="114" rx="9" ry="14" fill="#061612"/>
-      <circle cx="77" cy="108" r="4.2" fill="#fff"/>
-      <circle cx="117" cy="108" r="4.2" fill="#fff"/>
-      ${key === 'ying' ? '<circle cx="83" cy="119" r="2.3" fill="#fff3b2"/><circle cx="123" cy="119" r="2.3" fill="#fff3b2"/>' : ''}
-      <ellipse cx="63" cy="131" rx="9" ry="6" fill="${p.cheek}" opacity=".52"/>
-      <ellipse cx="137" cy="131" rx="9" ry="6" fill="${p.cheek}" opacity=".52"/>
-      ${brows}
-      ${baseMouth}
     </svg>`;
   }
-
   function iconOfWeapon(id) { return B.WEAPON_ICONS[id] || ''; }
 
   /* ---------------- 61 件奇物的独立矢量造型（2.4） ----------------
@@ -1400,6 +1517,13 @@
         if (run.eventBuffTime > 0) hazardText = `天象 · ${mapEvent.name} ${Math.ceil(run.eventBuffTime)}s`;
         else if ((game.hazards || []).length) hazardText = (game.hazards || []).some(h => h.t >= h.warn) ? `天象 · ${mapEvent.name} 注意脚下` : `天象 · ${mapEvent.name} 预警`;
         else if (run.hazardCd > 0) hazardText = `天象 · ${mapEvent.name} ${Math.ceil(run.hazardCd)}s`;
+        if (run.fieldEvent && !run.fieldEvent.done) {
+          const fe = (B.FIELD_EVENT_BY_ID || {})[run.fieldEvent.id];
+          if (fe) {
+            const eventText = `野外事件 · ${fe.name} ${Math.max(0, Math.ceil(run.fieldEvent.at - run.waveTime))}s`;
+            hazardText = hazardText ? `${hazardText} ｜ ${eventText}` : eventText;
+          }
+        }
       }
       if (c.hazard !== hazardText) {
         c.hazard = hazardText;

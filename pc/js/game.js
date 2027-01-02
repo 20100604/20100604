@@ -369,7 +369,7 @@
         waveKills: 0, totalKills: 0,
         waveGold: 0, totalGold: 0, waveXp: 0, totalXp: 0,
         goldRemainder: 0,
-        wishSet: null, eventBuff: null, eventBuffTime: 0, hazardCd: 0,
+        wishSet: null, eventBuff: null, eventBuffTime: 0, hazardCd: 0, fieldEvent: null,
         damageDealt: 0, timePlayed: 0, wavesCleared: 0,
         dashCd: 0, invuln: 0.9, spawnTimer: 0.55,
         bossSpawned: false, bossWarned: false, overtime: false,
@@ -542,6 +542,16 @@
       run.eventBuffTime = 0;
       const mapEvent = B.MAP_EVENTS[run.mapId] || B.MAP_EVENTS.meadow;
       run.hazardCd = mapEvent.first;
+      run.fieldEvent = null;
+      if (wave >= 2 && run.mode !== 'guard' && !B.isBossWave(wave) && B.FIELD_EVENTS && B.FIELD_EVENTS.length && Math.random() < 0.72) {
+        const fpool = B.FIELD_EVENTS.filter(ev => wave >= (ev.minWave || 1) && !(ev.id === 'swarm' && run.horde));
+        if (fpool.length) {
+          let ftotal = 0; for (const ev of fpool) ftotal += ev.weight || 1;
+          let froll = Math.random() * ftotal, chosen = fpool[0];
+          for (const ev of fpool) { froll -= ev.weight || 1; if (froll <= 0) { chosen = ev; break; } }
+          run.fieldEvent = { id: chosen.id, at: run.waveDuration * rand(0.28, 0.66), done: false };
+        }
+      }
       this.hazards = [];
       run.waveKills = 0;
       run.waveGold = 0;
@@ -2340,6 +2350,75 @@
       B.audio.sfx('hazard');
     }
 
+    dropEventPickups(type, total, n) {
+      const p = this.run.player;
+      let left = total;
+      for (let i = 0; i < n && left > 0; i++) {
+        const value = Math.min(left, Math.max(1, Math.floor(total / n) + (i < total % n ? 1 : 0)));
+        const a = Math.random() * TAU, d = rand(24, 96);
+        this.dropPickup(type, p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, value);
+        left -= value;
+      }
+    }
+
+    triggerFieldEvent() {
+      const run = this.run;
+      if (!run || !run.fieldEvent) return;
+      const ev = (B.FIELD_EVENT_BY_ID && B.FIELD_EVENT_BY_ID[run.fieldEvent.id]) || null;
+      if (!ev) return;
+      const p = run.player;
+      if (ev.id === 'goldspring') {
+        const total = Math.round(12 + run.wave * 2.2);
+        const n = Math.min(8, 4 + Math.floor(run.wave / 5));
+        this.dropEventPickups('gold', total, n);
+        this.addFxRing(p.x, p.y, 12, 92, 0.5, ev.color);
+        this.addBurst(p.x, p.y, 14, ev.color, 130);
+        B.audio.sfx('bless');
+      } else if (ev.id === 'starfall') {
+        const total = Math.round(8 + run.wave * 1.4);
+        const n = Math.min(8, 4 + Math.floor(run.wave / 6));
+        this.dropEventPickups('xp', total, n);
+        this.addFxRing(p.x, p.y, 12, 86, 0.48, ev.color);
+        B.audio.sfx('bless');
+      } else if (ev.id === 'dew') {
+        const h1 = this.healPlayer(Math.ceil(run.maxHp * 0.12), true);
+        let h2 = 0;
+        if (run.ally && !run.ally.downed) h2 = this.withActor(2, () => this.healPlayer(Math.ceil(run.maxHp * 0.12), true));
+        if (h1 >= 0.5) this.addFloatText(p.x, p.y - 34, `+${B.fmtHp(h1)}`, '#9dffb0', 22);
+        if (h2 >= 0.5) this.addFloatText(run.ally.x, run.ally.y - 30, `+${B.fmtHp(h2)}`, '#9dffb0', 22);
+        this.addFxRing(p.x, p.y, 12, 100, 0.55, ev.color);
+        if (this.cb.onToast) this.cb.onToast(`野外事件 · ${ev.name}：露水回复了生命。`, 'heal');
+        this.addFloatText(p.x, p.y - 54, ev.name, ev.color, 17);
+        return;
+      } else if (ev.id === 'swarm') {
+        const pool = this.themedSpawnPool(run.wave, run.mapId);
+        const cap = this.activeEnemyCap(run.wave);
+        const n = Math.min(Math.max(0, cap - this.enemies.length), 4 + Math.floor(run.wave / 5));
+        for (let i = 0; i < n; i++) {
+          const pos = this.randomEdgePoint(46, 180);
+          const kind = weightedPick(pool);
+          this.spawnEnemy(kind, pos.x, pos.y, { spawnT: rand(0.55, 0.82) });
+        }
+        this.addFxRing(p.x, p.y, 20, 150, 0.5, ev.color);
+        B.audio.sfx('hazard');
+      } else if (ev.id === 'hunt') {
+        const all = this.themedSpawnPool(run.wave, run.mapId);
+        const filt = all.filter(pp => pp[0] !== 'spitter' && pp[0] !== 'bomber' && pp[0] !== 'fork_spore');
+        const kind = weightedPick(filt.length ? filt : all) || 'crawler';
+        const pos = this.randomEdgePoint(56, 280);
+        const e = this.spawnEnemy(kind, pos.x, pos.y, { elite: true, spawnT: 1.0 });
+        if (e) {
+          e.fieldElite = true;
+          e.xpValue = Math.round(e.xpValue * 1.4);
+          e.goldValue = Math.round(e.goldValue * 1.8);
+          this.addFxRing(pos.x, pos.y, 26, 130, 0.5, ev.color);
+        }
+        B.audio.sfx('hazard');
+      }
+      if (this.cb.onToast) this.cb.onToast(`野外事件 · ${ev.name}：${ev.desc}`, (ev.id === 'swarm' || ev.id === 'hunt') ? 'warn' : 'merge');
+      this.addFloatText(p.x, p.y - 54, ev.name, ev.color, 17);
+    }
+
     updateMapHazards(dt) {
       const run = this.run;
       if (!run) return;
@@ -2381,6 +2460,12 @@
       if (run.hazardCd <= 0) {
         this.triggerMapEvent();
         run.hazardCd = ev.interval;
+      }
+      if (run.fieldEvent && !run.fieldEvent.done && run.mode !== 'guard' && run.waveTime >= run.fieldEvent.at) {
+        run.fieldEvent.done = true;
+        run.fieldEvent.doneAt = run.waveTime;
+        this.triggerFieldEvent();
+        if (this.state !== 'wave') return;
       }
     }
 
@@ -4478,6 +4563,10 @@
           for (let i = 0; i < 8; i++) this.fireEnemyBullet(e.x, e.y, i * TAU / 8, 260, e.dmg * 0.45, '#ffe7a1', 8);
           this.addFxRing(e.x, e.y, 12, 96, 0.34, '#ffe7a1');
         }
+        if (e.kind === 'thunder_beetle' && run.mode !== 'guard') {
+          for (let i = 0; i < 6; i++) this.fireEnemyBullet(e.x, e.y, i * TAU / 6 + e.seed, 170, e.dmg * 0.32, '#ffe98a', 6);
+          this.addFxRing(e.x, e.y, 10, 76, 0.3, '#ffe98a');
+        }
         if (run.inventory && run.inventory.some(w => w.id === 'bronze_gong')) {
           run.resonance = (run.resonance || 0) + 1;
         }
@@ -4837,6 +4926,82 @@
           if (healed) this.addFloatText(e.x, e.y - e.r - 18, `治愈 ×${healed}`, '#baf4a6', 16);
           B.audio.sfx('heal');
         }
+        if (e.kind === 'spore_abbess') {
+          // 孢伞巫后：除了治疗同伴，还会扇射孢弹逼玩家走位。
+          e.sporeCd = (e.sporeCd == null ? rand(1.6, 2.6) : e.sporeCd) - dt;
+          if (e.sporeCd <= 0) {
+            e.sporeCd = 5.8;
+            const dx = p.x - e.x, dy = p.y - e.y;
+            if (Math.hypot(dx, dy) < 560) {
+              const a0 = Math.atan2(dy, dx);
+              for (let i = -2; i <= 2; i++) this.fireEnemyBullet(e.x, e.y, a0 + i * 0.2, 190 + run.wave * 2, e.dmg * 0.45, '#d8ff92', 7);
+              this.addFxRing(e.x, e.y, e.r + 2, e.r + 56, 0.34, '#d8ff92');
+            }
+          }
+        }
+        return false;
+      }
+      if (e.ability === 'volley') {
+        // 三叉孢塔：保持中距离，向目标扇形喷出三枚孢弹。
+        e.volleyCd = (e.volleyCd == null ? rand(1.2, 2.0) : e.volleyCd) - dt;
+        if (e.volleyCd <= 0) {
+          e.volleyCd = Math.max(2.6, 3.6 / B.enemyRateMult(run.wave));
+          const dx = p.x - e.x, dy = p.y - e.y;
+          if (Math.hypot(dx, dy) < 700) {
+            const a0 = Math.atan2(dy, dx);
+            for (let i = -1; i <= 1; i++) this.fireEnemyBullet(e.x, e.y, a0 + i * 0.22, 220 + run.wave * 2, e.dmg * 0.52, '#ffd27a', 7);
+            this.addFxRing(e.x, e.y, 10, 34, 0.24, '#ffd27a');
+          }
+        }
+        return false;
+      }
+      if (e.ability === 'blink') {
+        // 瞬影蛾：先示警 0.5 秒，再闪现到目标附近；闪现期间不移动。
+        if (e.blinkState === 1) {
+          e.blinkT -= dt;
+          if (e.blinkT <= 0) {
+            this.addFxRing(e.x, e.y, e.r + 2, e.r + 28, 0.26, '#cfd0ff');
+            const a = Math.random() * TAU, d = rand(120, 186);
+            const tx = p.x + Math.cos(a) * d, ty = p.y + Math.sin(a) * d;
+            const fp = this.freePoint(tx, ty, e.r * 0.8 + 8);
+            e.x = clamp(fp.x, ARENA.x + e.r + 12, ARENA.x + ARENA.w - e.r - 12);
+            e.y = clamp(fp.y, ARENA.y + e.r + 12, ARENA.y + ARENA.h - e.r - 12);
+            e.blinkState = 0;
+            e.blinkCd = rand(3.4, 4.8);
+            this.addFxRing(e.x, e.y, 8, e.r + 36, 0.36, '#b7adff');
+            this.addBurst(e.x, e.y, 6, '#b7adff', 110);
+          }
+          return true;
+        }
+        e.blinkCd = (e.blinkCd == null ? rand(2.2, 3.4) : e.blinkCd) - dt;
+        if (e.blinkCd <= 0) {
+          e.blinkState = 1; e.blinkT = 0.5;
+          this.addFxRing(e.x, e.y, e.r + 2, e.r + 22, 0.3, '#b7adff');
+          this.addFloatText(e.x, e.y - e.r - 18, '瞬影！', '#cfd0ff', 15);
+        }
+        return false;
+      }
+      if (e.ability === 'discharge') {
+        // 雷鼓虫：短暂蓄雷后向四周释放一圈雷弹，蓄雷期间原地不动。
+        if (e.dischargeState === 1) {
+          e.dischargeT -= dt;
+          if (e.dischargeT <= 0) {
+            e.dischargeState = 0;
+            e.dischargeCd = rand(4.2, 5.4);
+            const n = 8, spd = 185 + run.wave * 2;
+            for (let i = 0; i < n; i++) this.fireEnemyBullet(e.x, e.y, i * TAU / n + run.waveTime * 0.3, spd, e.dmg * 0.5, '#ffe98a', 7);
+            this.addFxRing(e.x, e.y, e.r + 4, e.r + 58, 0.36, '#ffe98a');
+            this.shake = Math.max(this.shake, 2.2);
+          }
+          return true;
+        }
+        e.dischargeCd = (e.dischargeCd == null ? rand(2.0, 3.0) : e.dischargeCd) - dt;
+        if (e.dischargeCd <= 0 && Math.hypot(p.x - e.x, p.y - e.y) < 300) {
+          e.dischargeState = 1; e.dischargeT = 0.7;
+          this.addFxRing(e.x, e.y, e.r + 4, e.r + 26, 0.3, '#ffe98a');
+          this.addFloatText(e.x, e.y - e.r - 18, '蓄雷！', '#ffe98a', 15);
+          return true;
+        }
         return false;
       }
       return false;
@@ -4849,18 +5014,20 @@
       const slow = e.slowTime > 0 ? e.slowFactor : 1;
       let sp = e.speed * slow;
       let vx = 0, vy = 0;
-      if (e.kind === 'spitter' || e.kind === 'drift' || e.kind === 'briar_binder') {
+      if (e.kind === 'spitter' || e.kind === 'drift' || e.kind === 'briar_binder' || e.kind === 'fork_spore') {
         if (dist > 330) { vx = dx / dist; vy = dy / dist; }
         else if (dist < 235) { vx = -dx / dist; vy = -dy / dist; }
         else { vx = -dy / dist * 0.5; vy = dx / dist * 0.5; }
-        e.attackTimer -= dt;
-        if (e.attackTimer <= 0) {
-          const rate = run.mode === 'guard' ? 1 : B.enemyRateMult(run.wave);
-          e.attackTimer = Math.max(1.1, rand(2.15, 2.85) / rate);
-          if (dist < 680) {
-            const a = Math.atan2(dy, dx);
-            this.fireEnemyBullet(e.x, e.y, a, 235 + run.wave * 4, e.dmg * 0.62, e.def.color, 8);
-            this.addFxRing(e.x, e.y, 10, 32, 0.22, e.def.color);
+        if (e.ability !== 'volley') {
+          e.attackTimer -= dt;
+          if (e.attackTimer <= 0) {
+            const rate = run.mode === 'guard' ? 1 : B.enemyRateMult(run.wave);
+            e.attackTimer = Math.max(1.1, rand(2.15, 2.85) / rate);
+            if (dist < 680) {
+              const a = Math.atan2(dy, dx);
+              this.fireEnemyBullet(e.x, e.y, a, 235 + run.wave * 4, e.dmg * 0.62, e.def.color, 8);
+              this.addFxRing(e.x, e.y, 10, 32, 0.22, e.def.color);
+            }
           }
         }
       } else {
@@ -4881,6 +5048,8 @@
       // 绕开掩体：碰到圆形掩体后沿切线滑行，而不是原地顶墙。
       for (const ob of this.obstacles) {
         if (ob.dead) continue;
+        // 雾伞灵与瞬影蛾是漂浮/闪现类敌人，可越过掩体。
+        if (e.ability === 'drift' || e.ability === 'blink') continue;
         const ox = e.x - ob.x, oy = e.y - ob.y;
         const od = Math.hypot(ox, oy) || 0.001;
         const md = ob.r * 0.88 + e.r * 0.78;

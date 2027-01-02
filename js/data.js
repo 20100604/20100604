@@ -7,7 +7,7 @@ window.BUD = window.BUD || {};
 
   B.TITLE = '芽斗士';
   B.SUBTITLE = '萤野狂潮';
-  B.VERSION = '4.1.0';
+  B.VERSION = '4.2.0';
 
   /* ---------------- v4.12 规则口径：生命显示（基础10.0，内部1点=0.1）与动态物价 ---------------- */
   B.HP_UNIT = 10;
@@ -919,6 +919,9 @@ window.BUD = window.BUD || {};
     prism_lizard: { name: '棱镜蜥', hp: 55, dmg: 11, speed: 64, radius: 23, xp: 8, gold: 2, xpOrbs: 2, dmgReduction: 0.08, color: '#8ce5cf', ability: 'shield' },
     burrow_maw: { name: '潜壤钩吻', hp: 70, dmg: 16, speed: 72, radius: 24, xp: 9, gold: 2, xpOrbs: 2, color: '#d7a477', ability: 'burrow' },
     starfall_moth: { name: '星屑天蛾', hp: 46, dmg: 11, speed: 55, radius: 22, xp: 9, gold: 2, xpOrbs: 2, color: '#ffe7a1', ability: 'starfall' },
+    fork_spore: { name: '三叉孢塔', hp: 64, dmg: 10, speed: 46, radius: 21, xp: 8, gold: 2, xpOrbs: 2, color: '#d38bff', ranged: true, ability: 'volley' },
+    shade_moth: { name: '瞬影蛾', hp: 38, dmg: 9, speed: 96, radius: 16, xp: 7, gold: 2, xpOrbs: 1, color: '#8a7bff', ability: 'blink' },
+    thunder_beetle: { name: '雷鼓虫', hp: 72, dmg: 12, speed: 58, radius: 23, xp: 10, gold: 2, xpOrbs: 2, dmgReduction: 0.06, color: '#ffd85e', ability: 'discharge' },
     boss_mother_umbrella: { name: '菌母·千伞', hp: 1300, dmg: 23, speed: 48, radius: 82, xp: 90, gold: 45, xpOrbs: 1, boss: true, color: '#c98de8', dmgReduction: 0.08 },
     boss_cinder_rhino: { name: '熔核巨犀', hp: 1550, dmg: 27, speed: 68, radius: 86, xp: 100, gold: 50, xpOrbs: 1, boss: true, color: '#ff8a5e', dmgReduction: 0.10 },
     boss_mirage_mother: { name: '镜湖蜃母', hp: 1250, dmg: 22, speed: 58, radius: 80, xp: 90, gold: 45, xpOrbs: 1, boss: true, color: '#85e7fa', dmgReduction: 0.08 },
@@ -950,6 +953,9 @@ window.BUD = window.BUD || {};
     prism_lizard: ['#9aeeda', '#3f8d80', '#e7fff6', '#9edbff'],
     burrow_maw: ['#eac39a', '#8e5c3e', '#fff0cd', '#ffcf75'],
     starfall_moth: ['#fff0b1', '#b77a56', '#fffbe4', '#b9e8ff'],
+    fork_spore: ['#d69bf7', '#733f96', '#f5dcff', '#ffe27a'],
+    shade_moth: ['#b7adff', '#4d449a', '#eeeaff', '#9ff3ff'],
+    thunder_beetle: ['#ffe27c', '#9a6a1f', '#fff7c4', '#9eeaff'],
     boss_mother_umbrella: ['#dca6f1', '#613a87', '#f8e8ff', '#d6ff81'],
     boss_cinder_rhino: ['#ffae7a', '#7e3027', '#fff0c4', '#ffe052'],
     boss_mirage_mother: ['#9fefff', '#296b8b', '#ecfcff', '#c9a5ff'],
@@ -975,6 +981,9 @@ window.BUD = window.BUD || {};
     else pool = [['crawler', 0.16], ['hopper', 0.11], ['shell', 0.12], ['spitter', 0.09], ['bomber', 0.08], ['roller', 0.07], ['splitter', 0.04], ['shieldbug', 0.045], ['shaman', 0.035], ['drift', 0.015], ['moth_dancer', 0.035], ['tide_skater', 0.03], ['briar_binder', 0.04], ['spore_abbess', 0.04], ['cinder_ram', 0.04], ['prism_lizard', 0.035]];
     if (wave >= 4) pool.push(['burrow_maw', 0.03]);
     if (wave >= 6) pool.push(['starfall_moth', 0.03]);
+    if (wave >= 5) pool.push(['fork_spore', 0.03]);
+    if (wave >= 8) pool.push(['shade_moth', 0.03]);
+    if (wave >= 10) pool.push(['thunder_beetle', 0.03]);
     // 按世界给招牌新怪小幅加权（不改变守卫刷怪池，守卫不调用此函数）。
     if (biome) {
       const favorite = { meadow: ['briar_binder', 'moth_dancer'], grove: ['spore_abbess', 'briar_binder'], ember: ['cinder_ram', 'prism_lizard'], lake: ['tide_skater', 'prism_lizard'], sky: ['moth_dancer', 'tide_skater'] }[biome];
@@ -1218,7 +1227,52 @@ window.BUD = window.BUD || {};
   B.enemyActiveCapMax = function (profile) { return profile === 'low' ? 96 : (profile === 'balanced' ? 112 : 124); };
   B.isBossWave = function (wave) { return wave === 10 || wave === 20 || (wave > 20 && wave % 5 === 0); };
   B.isHordeWave = function (wave) { return wave >= 5 && wave <= 19 && (wave - 5) % 4 === 0; };
-  B.WAVE_THEMES = {"3":{"name":"疾行虫潮","kinds":["hopper","moth_dancer","tide_skater","roller"]},"7":{"name":"甲壳包围","kinds":["shell","shieldbug","roller","prism_lizard"]},"11":{"name":"孢子伏击","kinds":["spitter","briar_binder","spore_abbess","drift"]},"15":{"name":"焦土冲锋","kinds":["cinder_ram","roller","prism_lizard","burrow_maw"]},"19":{"name":"百兽夜行","kinds":["shaman","starfall_moth","cinder_ram","briar_binder","spitter","roller","prism_lizard"]}};
+  B.WAVE_THEMES = {"3":{"name":"疾行虫潮","kinds":["hopper","moth_dancer","tide_skater","roller"]},"7":{"name":"甲壳包围","kinds":["shell","shieldbug","roller","prism_lizard"]},"11":{"name":"孢子伏击","kinds":["spitter","briar_binder","spore_abbess","drift","fork_spore"]},"15":{"name":"焦土冲锋","kinds":["cinder_ram","roller","prism_lizard","burrow_maw","thunder_beetle"]},"19":{"name":"百兽夜行","kinds":["shaman","starfall_moth","cinder_ram","briar_binder","spitter","roller","prism_lizard","fork_spore","shade_moth","thunder_beetle"]}};
+
+  /* 野外事件：每波按概率抽取一个，在波次中段触发一次，与五界天象并存。 */
+  B.FIELD_EVENTS = [
+  {
+    "id": "goldspring",
+    "name": "灵砂泉眼",
+    "desc": "地脉涌出一汪灵砂，散落一批可拾取的灵砂。",
+    "color": "#ffd76a",
+    "weight": 3,
+    "minWave": 2
+  },
+  {
+    "id": "starfall",
+    "name": "星屑垂落",
+    "desc": "星屑凝成灵光，额外获得一批经验。",
+    "color": "#a9d8ff",
+    "weight": 2,
+    "minWave": 2
+  },
+  {
+    "id": "dew",
+    "name": "月露回春",
+    "desc": "温润月露洒落，为芽斗士回复最大生命的 12%。",
+    "color": "#8ff2c0",
+    "weight": 2,
+    "minWave": 3
+  },
+  {
+    "id": "swarm",
+    "name": "虫潮裂隙",
+    "desc": "荒野裂开一道细缝，额外涌出一小波虫群。",
+    "color": "#ff9db0",
+    "weight": 2,
+    "minWave": 4
+  },
+  {
+    "id": "hunt",
+    "name": "精英巡猎",
+    "desc": "一只精英敌人提前现身，击败它可获得更多灵光与灵砂。",
+    "color": "#ffcf75",
+    "weight": 1,
+    "minWave": 6
+  }
+];
+  B.FIELD_EVENT_BY_ID = Object.fromEntries(B.FIELD_EVENTS.map(e => [e.id, e]));
   B.bossIdForWave = function (wave) { return wave === 10 ? 'boss_crown' : (wave === 20 || (wave > 20 && wave % 10 === 0) ? 'boss_final' : null); };
   B.BOSSES_BY_BIOME = { meadow: 'boss_crown', grove: 'boss_mother_umbrella', ember: 'boss_cinder_rhino', lake: 'boss_mirage_mother', sky: 'boss_star_moth' };
   B.bossForWave = function (wave, mapId) {

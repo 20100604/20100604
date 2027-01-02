@@ -857,9 +857,9 @@
       };
       const eyeMat = basicMat(boss ? '#ffe27a' : '#fff5c8', 1);
       let bodyKey = 'n_dodeca', bx = R * 1.05, by = R * 1.05, bz = R * 1.0, bodyY = R * 1.05;
-      const moth = k === 'hopper' || k === 'moth_dancer' || k === 'starfall_moth' || k === 'tide_skater';
-      const crawler = k === 'crawler' || k === 'burrow_maw' || k === 'splitter' || k === 'splitlet';
-      const flower = k === 'spitter' || k === 'briar_binder' || k === 'drift';
+      const moth = k === 'hopper' || k === 'moth_dancer' || k === 'starfall_moth' || k === 'tide_skater' || k === 'shade_moth';
+      const crawler = k === 'crawler' || k === 'burrow_maw' || k === 'splitter' || k === 'splitlet' || k === 'thunder_beetle';
+      const flower = k === 'spitter' || k === 'briar_binder' || k === 'drift' || k === 'fork_spore';
       const shroom = k === 'shaman' || k === 'spore_abbess';
       if (moth) { bodyKey = 'n_cone'; bx = R * .82; by = R * 1.5; bz = R * .72; bodyY = R * 1.0; }
       else if (crawler) { bodyKey = 'n_ico'; bx = R * 1.05; by = R * .78; bz = R * 1.3; bodyY = R * .8; }
@@ -899,6 +899,8 @@
         add('n_cone', R * .18, R * 2.05, R * .05, R * .12, R * .42, R * .12, lamMat('#9b6a48', '#ffb86a'), 0, 0, -.25);
         add('n_sphere', R * .25, R * 2.25, R * .05, R * .16, R * .16, R * .16, basicMat('#ffe7a0', 1));
       }
+      if (k === 'thunder_beetle') add('n_sphere', 0, R * 1.42, -R * 0.15, R * 0.42, R * 0.32, R * 0.42, basicMat('#ffe98a', 0.9));
+      if (k === 'fork_spore') { for (let i = -1; i <= 1; i++) add('n_cone', i * R * 0.36, R * 1.55, -R * 0.7, R * 0.12, R * 0.34, R * 0.12, lamMat('#ffd27a', '#ffb65e')); }
       if (k === 'shieldbug' || k === 'prism_lizard') {
         const sh = add('n_octa', 0, R * 1.02, -R * .82, R * .88, R * 1.15, R * .22, lamMat(k === 'prism_lizard' ? '#b7f6ee' : '#c8f3de', '#80d7db'));
         refs.shield = sh;

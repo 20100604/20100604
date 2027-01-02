@@ -871,6 +871,13 @@
         if (run.eventBuffTime > 0) hazard = `天象 · ${mapEvent.name} ${Math.ceil(run.eventBuffTime)}s`;
         else if ((game.hazards || []).length) hazard = `天象 · ${mapEvent.name}${(game.hazards || []).some(h => h.t >= h.warn) ? ' · 注意脚下' : ' · 预警'}`;
         else if (run.hazardCd > 0) hazard = `天象 · ${mapEvent.name} ${Math.ceil(run.hazardCd)}s`;
+        if (run.fieldEvent && !run.fieldEvent.done) {
+          const fe = (B.FIELD_EVENT_BY_ID || {})[run.fieldEvent.id];
+          if (fe) {
+            const eventText = `事件 · ${fe.name} ${Math.max(0, Math.ceil(run.fieldEvent.at - run.waveTime))}s`;
+            hazard = hazard ? `${hazard} ｜ ${eventText}` : eventText;
+          }
+        }
       }
       $('mh-timer').textContent = timer;
       $('mh-timer').classList.toggle('guard', !!guard);
